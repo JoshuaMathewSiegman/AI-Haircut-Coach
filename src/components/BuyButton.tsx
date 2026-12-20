@@ -3,18 +3,18 @@
 import { useState } from "react";
 
 // Sends the user to Stripe Checkout (test mode: card 4242 4242 4242 4242).
-export default function BuyButton({ label = "Buy AI Cut Pass — $4.99 for 3 cuts" }: { label?: string }) {
+export default function BuyButton({ pack = "self", label }: { pack?: "self" | "pro"; label: string }) {
   const [busy, setBusy] = useState(false);
   async function buy() {
     setBusy(true);
-    const res = await fetch("/api/checkout", { method: "POST" });
+    const res = await fetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pack }) });
     const data = await res.json();
     if (data.url) window.location.href = data.url;
     else { alert(data.error ?? "Checkout failed"); setBusy(false); }
   }
   return (
     <button onClick={buy} disabled={busy}
-      className="rounded-xl bg-amber-400 px-4 py-2.5 font-semibold text-black disabled:opacity-50">
+      className={`rounded-xl px-4 py-2.5 font-semibold disabled:opacity-50 ${pack === "pro" ? "border border-amber-400 text-amber-400" : "bg-amber-400 text-black"}`}>
       {busy ? "Opening checkout…" : label}
     </button>
   );

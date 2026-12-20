@@ -1,13 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
-import { getStyle } from "@/lib/cutmaps";
+import { getStyle } from "@/lib/styles";
 import BuyButton from "@/components/BuyButton";
-import ToolSetup from "@/components/ToolSetup";
-
-const STATUS: Record<string, string> = {
-  scanning: "Needs 360 scan", mapped: "Cut map ready", checking: "Checking", done: "Done",
-};
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const { supabase, user } = await getUser();
@@ -19,59 +14,62 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     supabase.from("sessions").select("*").order("created_at", { ascending: false }),
   ]);
   const credits = profile?.credits ?? 0;
+  const mine = sessions?.filter((s) => s.audience === "self") ?? [];
+  const clients = sessions?.filter((s) => s.audience === "barber") ?? [];
+
+  const row = (s: NonNullable<typeof sessions>[number]) => (
+    <li key={s.id}>
+      <Link href={`/check/${s.id}`}
+        className="flex items-center justify-between rounded-xl border border-neutral-800 px-4 py-3 hover:border-neutral-600">
+        <span>
+          <span className="font-medium">{s.client_name ?? getStyle(s.target_style)?.name}</span>
+          <span className="ml-2 text-sm text-neutral-500">
+            {s.client_name ? `${getStyle(s.target_style)?.name} · ` : ""}{new Date(s.created_at).toLocaleDateString()}
+          </span>
+        </span>
+        <span className={`text-sm font-semibold ${s.score == null ? "text-neutral-500" : s.score >= 90 ? "text-green-400" : "text-amber-400"}`}>
+          {s.score ?? "—"}
+        </span>
+      </Link>
+    </li>
+  );
 
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Hey {profile?.full_name?.split(" ")[0] ?? "there"}</h1>
-        <p className="text-neutral-400">Ready for a fresh cut?</p>
+        <p className="text-neutral-400">Let&apos;s see how clean that cut is.</p>
       </div>
 
-      {sp.checkout === "success" && (
-        <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">Payment received. Credits added.</p>
-      )}
-      {sp.checkout === "cancelled" && (
-        <p className="rounded-lg bg-neutral-900 p-3 text-sm text-neutral-300">Checkout cancelled. No charge.</p>
-      )}
+      {sp.checkout === "success" && <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">Payment received. Checks added.</p>}
+      {sp.checkout === "cancelled" && <p className="rounded-lg bg-neutral-900 p-3 text-sm text-neutral-300">Checkout cancelled. No charge.</p>}
 
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-neutral-800 p-5">
-        <div>
-          <p className="text-sm text-neutral-400">Coached haircuts left</p>
-          <p className="text-3xl font-bold">{credits}</p>
+      <section className="space-y-4 rounded-2xl border border-neutral-800 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-sm text-neutral-400">AI checks left</p>
+            <p className="text-3xl font-bold">{credits}</p>
+          </div>
+          <Link href="/check/new" className="rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">
+            New check
+          </Link>
         </div>
-        <div className="flex flex-wrap gap-2">
-          {credits > 0 && (
-            <Link href="/session/new" className="rounded-xl border border-amber-400 px-4 py-2.5 font-semibold text-amber-400">
-              New haircut
-            </Link>
-          )}
-          <BuyButton />
+        <div className="flex flex-wrap gap-2 border-t border-neutral-800 pt-4">
+          <BuyButton pack="self" label="5 checks — $4.99" />
+          <BuyButton pack="pro" label="Barber Pro: 30 checks — $19.99" />
         </div>
-      </section>
-
-      <section className="rounded-2xl border border-neutral-800 p-5">
-        <h2 className="mb-3 font-semibold">My finger shear setup</h2>
-        <ToolSetup userId={user.id} hand={profile?.dominant_hand ?? "right"} mount={profile?.tool_mount ?? "back"} />
       </section>
 
       <section>
-        <h2 className="mb-3 font-semibold">History</h2>
-        {!sessions?.length && <p className="text-sm text-neutral-500">No haircuts yet.</p>}
-        <ul className="space-y-2">
-          {sessions?.map((s) => (
-            <li key={s.id}>
-              <Link href={`/session/${s.id}`}
-                className="flex items-center justify-between rounded-xl border border-neutral-800 px-4 py-3 hover:border-neutral-600">
-                <span>
-                  <span className="font-medium">{getStyle(s.target_style)?.name ?? s.target_style}</span>
-                  <span className="ml-2 text-sm text-neutral-500">{new Date(s.created_at).toLocaleDateString()}</span>
-                </span>
-                <span className="text-sm text-amber-400">{STATUS[s.status] ?? s.status}</span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <h2 className="mb-3 font-semibold">My haircuts</h2>
+        {mine.length ? <ul className="space-y-2">{mine.map(row)}</ul> : <p className="text-sm text-neutral-500">None yet.</p>}
       </section>
+      {clients.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-semibold">Clients</h2>
+          <ul className="space-y-2">{clients.map(row)}</ul>
+        </section>
+      )}
     </div>
   );
 }

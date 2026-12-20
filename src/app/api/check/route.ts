@@ -2,49 +2,66 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadFrames } from "@/lib/frames";
-import { checkScan, type Analysis } from "@/lib/ai";
-import { getStyle } from "@/lib/cutmaps";
+import { guidedCheck, gradeUpload } from "@/lib/ai";
+import { getStyle, getNeckline } from "@/lib/styles";
 
 export const maxDuration = 60;
-const MAX_CHECKS = 6;
+const MAX_ROUNDS = 3;   // guided scan: first pass + up to 2 follow-up rounds
+const MAX_FRAMES = 14;  // cap what we send to the AI (cost + speed)
 
-// POST { sessionId, scanId } → check scan with hair raised: dark spots, long
-// hairs, fade, line-up, box-up, symmetry. Included in the session's credit.
+// POST { sessionId, scanIds: string[], round }
+// Live mode: the AI either asks for more angles ({ status: "need_more", requests })
+// or returns the graded report ({ status: "done", report }).
+// Upload mode: always returns the report. One credit is spent per finished report.
 export async function POST(req: Request) {
   const { supabase, user } = await getUser();
   if (!user) return NextResponse.json({ error: "Sign in first" }, { status: 401 });
 
-  const { sessionId, scanId } = await req.json();
+  const { sessionId, scanIds, round = 1 } = await req.json();
   const admin = createAdminClient();
 
-  const [{ data: session }, { data: scan }, { data: results }] = await Promise.all([
+  const [{ data: session }, { data: scans }, { data: profile }] = await Promise.all([
     supabase.from("sessions").select("*").eq("id", sessionId).single(),
-    supabase.from("scans").select("*").eq("id", scanId).single(),
-    supabase.from("ai_results").select("kind, result").eq("session_id", sessionId),
+    supabase.from("scans").select("*").in("id", scanIds ?? []).order("created_at"),
+    admin.from("profiles").select("credits").eq("id", user.id).single(),
   ]);
-  if (!session || !scan) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!session || !scans?.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if ((profile?.credits ?? 0) < 1) return NextResponse.json({ error: "no_credits" }, { status: 402 });
 
-  const analysis = results?.find((r) => r.kind === "analysis")?.result as Analysis | undefined;
-  if (!analysis) return NextResponse.json({ error: "Do the first 360 scan before a check." }, { status: 400 });
-  if ((results?.filter((r) => r.kind === "check").length ?? 0) >= MAX_CHECKS) {
-    return NextResponse.json({ error: `This session already used its ${MAX_CHECKS} checks.` }, { status: 429 });
-  }
+  const style = getStyle(session.target_style);
+  const neckline = getNeckline(session.neckline);
+  if (!style || !neckline) return NextResponse.json({ error: "Unknown style" }, { status: 400 });
 
-  const style = getStyle(session.target_style)!;
-  const frames = await loadFrames(supabase, scan.frame_paths);
-  if (frames.length < 3) return NextResponse.json({ error: "Scan has too few frames — record again." }, { status: 400 });
+  // Keep the first pass and the newest follow-up angles if there are too many.
+  const paths = scans.flatMap((s) => s.frame_paths as string[]);
+  const chosen = paths.length > MAX_FRAMES ? [...paths.slice(0, 8), ...paths.slice(-(MAX_FRAMES - 8))] : paths;
+  const frames = await loadFrames(supabase, chosen);
+  if (frames.length < 2) return NextResponse.json({ error: "Not enough photos. Add at least 2." }, { status: 400 });
 
+  const necklineText = `${neckline.name} — ${neckline.standard}`;
   try {
-    const result = await checkScan(frames, style, analysis);
+    let report;
+    if (session.method === "live") {
+      const reply = await guidedCheck(frames, style, necklineText, session.notes, round, MAX_ROUNDS);
+      if (reply.status === "need_more") {
+        await admin.from("ai_results").insert({
+          session_id: sessionId, user_id: user.id, scan_id: scans.at(-1)!.id, kind: "guide", result: reply,
+        });
+        return NextResponse.json(reply);
+      }
+      report = reply.report;
+    } else {
+      report = await gradeUpload(frames, style, necklineText, session.notes);
+    }
+
     await admin.from("ai_results").insert({
-      session_id: sessionId, user_id: user.id, scan_id: scanId, kind: "check", result,
+      session_id: sessionId, user_id: user.id, scan_id: scans.at(-1)!.id, kind: "check", result: report,
     });
-    await admin.from("sessions")
-      .update({ status: result.overall_score >= 90 ? "done" : "checking" })
-      .eq("id", sessionId);
-    return NextResponse.json({ result });
+    await admin.from("sessions").update({ status: "done", score: report.overall_score }).eq("id", sessionId);
+    await admin.from("profiles").update({ credits: (profile?.credits ?? 1) - 1 }).eq("id", user.id);
+    return NextResponse.json({ status: "done", report });
   } catch (e) {
     console.error(e);
-    return NextResponse.json({ error: "The AI could not check this scan. Try again." }, { status: 502 });
+    return NextResponse.json({ error: "The AI couldn't read these photos. Try brighter light and hold still." }, { status: 502 });
   }
 }

@@ -1,162 +1,126 @@
 import "server-only";
 import OpenAI from "openai";
-import type { Style } from "./cutmaps";
+import type { Style } from "./styles";
 
 const openai = new OpenAI(); // reads OPENAI_API_KEY from the environment
 const MODEL = process.env.OPENAI_MODEL || "gpt-5.5";
 
-// ---- Result shapes (also used by the pages that display them) ----
-
-export type Analysis = {
-  current_cut: {
-    summary: string;
-    top_length: string;
-    sides_length: string;
-    back_length: string;
-    hair_type: string;
-  };
-  target_summary: string;
-  cut_map: {
-    section_id: string;
-    guard: string;
-    personalized_tip: string;
-  }[];
-  tool_tips: string[];
-  warnings: string[];
-  confidence: number; // 0..1
-};
+export type Zone = "top" | "crown" | "left_side" | "right_side" | "back" | "nape" | "front_lineup";
 
 export type Flag = {
-  zone: string;
-  issue: "dark_spot" | "long_hair" | "uneven_fade" | "lineup" | "box_up" | "asymmetry" | "other";
+  zone: Zone;
+  issue: "dark_spot" | "line_in_fade" | "long_hair" | "uneven_neckline" | "lineup" | "scissor_work" | "asymmetry" | "other";
   severity: "low" | "medium" | "high";
-  where: string;
+  where: string; // plain-language location, e.g. "left side, 2 cm above the ear"
   fix: string;
 };
 
+export type Score = { score: number; notes: string }; // score 0-10
+
 export type CheckReport = {
-  overall_score: number; // 0..100
+  overall_score: number; // 0-100
   verdict: string;
+  scores: {
+    fade: Score;
+    neckline: Score; // box-up / taper / rounded
+    lineup: Score;
+    scissor_work: Score;
+    symmetry: Score;
+  };
   flags: Flag[];
-  fade: { score: number; notes: string };
-  lineup: { score: number; notes: string };
-  box_up: { score: number; notes: string };
-  symmetry: { score: number; notes: string };
   next_step: string;
+  confidence: number; // 0-1
+  not_visible: string[]; // zones the AI could not judge
 };
 
-type Tool = { hand: string; mount: string };
+// What the guided scan gets back each round: either "show me more" or the report.
+export type GuideReply =
+  | { status: "need_more"; reason: string; requests: { instruction: string; zone: Zone }[] }
+  | { status: "done"; report: CheckReport };
 
-const COACH = `You are a master barber coaching someone who cuts their OWN hair.
-They film a slow 360-degree turn of their head with a phone; you receive still frames
-in order (front, then turning, back, other side). They use clippers plus a hand-worn
-"finger shear": real 2.5-inch shears mounted on a plate worn on one hand, closed by
-the pointer finger. Worn on the back of the hand it gives a steady, level reference,
-which makes the back of the head and the box-up (squared back neckline) symmetrical.
-Be practical, specific about WHERE on the head (e.g. "left side, 2 cm above the ear"),
-and honest when the frames are blurry or a zone is not visible. Reply with JSON only.`;
+const SYSTEM = `You are a master barber grading a haircut from photos.
+The photos may be taken by the person themselves (phone front camera, slow 360 turn)
+or by a barber photographing a client. Judge the hair DRY.
+Grade like a strict, fair barber: look for dark spots (patches left longer/darker
+than the gradient around them), visible lines between guard lengths, long stray
+hairs, the back neckline (box-up, taper or rounded), the front line-up, scissor
+work on top (steps, holes, choppy weight lines), and left/right symmetry.
+Always say WHERE on the head in plain words ("back left, just above the occipital
+bone"). Never guess about areas you cannot see: list them in not_visible and lower
+your confidence. Reply with JSON only.`;
 
 function images(frames: string[]) {
-  return frames.map((url) => ({ type: "input_image" as const, image_url: url, detail: "low" as const }));
+  return frames.map((url) => ({ type: "input_image" as const, image_url: url, detail: "high" as const }));
 }
 
 function parse<T>(text: string): T {
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  return JSON.parse(text.slice(start, end + 1)) as T;
+  return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as T;
 }
 
-// Step 1 + 2: read the current cut and personalize the cut map for the target style.
-export async function analyzeScan(frames: string[], style: Style, tool: Tool, notes?: string) {
-  const sections = style.sections
-    .map((s) => `- ${s.id}: ${s.name} (${s.tool}${s.guard ? ", default " + s.guard : ""})`)
-    .join("\n");
-
-  const prompt = `Target style: ${style.name} — ${style.description}
-The user's finger shear is on the ${tool.hand} hand, mounted on the ${tool.mount}.
-${notes ? `User notes: ${notes}\n` : ""}
-Fixed cut map sections for this style (use EXACTLY these section_ids, same order):
-${sections}
-
-Look at the frames and return JSON:
-{
- "current_cut": {"summary": str, "top_length": str, "sides_length": str, "back_length": str, "hair_type": str},
- "target_summary": str,            // what will change, in 1-2 sentences
- "cut_map": [{"section_id": str, "guard": str, "personalized_tip": str}],
- "tool_tips": [str],               // how to use the finger shear for THIS head, esp. the back
- "warnings": [str],                // e.g. cowlick at crown, target not reachable from current length
- "confidence": number              // 0-1, lower if frames are blurry or zones missing
+const REPORT_SHAPE = `{
+ "overall_score": number,       // 0-100: how close to a clean, finished version of the target
+ "verdict": str,                // one honest sentence
+ "scores": {                    // each 0-10 with a short note; score 10 with note "n/a" if a part doesn't apply
+   "fade": {"score": n, "notes": str},
+   "neckline": {"score": n, "notes": str},
+   "lineup": {"score": n, "notes": str},
+   "scissor_work": {"score": n, "notes": str},
+   "symmetry": {"score": n, "notes": str}
+ },
+ "flags": [{"zone": "top|crown|left_side|right_side|back|nape|front_lineup",
+            "issue": "dark_spot|line_in_fade|long_hair|uneven_neckline|lineup|scissor_work|asymmetry|other",
+            "severity": "low|medium|high", "where": str, "fix": str}],   // most important first
+ "next_step": str,              // the single most important fix right now
+ "confidence": number,          // 0-1
+ "not_visible": [str]
 }`;
+
+function target(style: Style, neckline: string, notes?: string | null) {
+  return `Target: ${style.name}. Standard: ${style.standard}
+Back neckline: ${neckline}
+${notes ? `Notes from the user: ${notes}` : ""}`;
+}
+
+// Guided live scan: decide if the frames cover the head well enough to grade.
+// If not (and rounds remain), ask for specific angles; otherwise grade.
+export async function guidedCheck(
+  frames: string[], style: Style, neckline: string, notes: string | null, round: number, maxRounds: number,
+): Promise<GuideReply> {
+  const canAsk = round < maxRounds;
+  const prompt = `${target(style, neckline, notes)}
+
+This is round ${round} of a guided scan. The frames are in capture order.
+${canAsk
+    ? `First decide: can you grade the fade, the back neckline, the line-up and both sides with confidence?
+If an important zone is missing, blurry, too dark, or hair is lying flat over a possible dark spot, ask for
+up to 3 specific new angles. Instructions must be short and spoken-friendly, e.g.
+"Tilt your head down so I can see the nape", "Turn your right side to the camera",
+"Lift the hair at the crown with your hand". Reply:
+{"status": "need_more", "reason": str, "requests": [{"instruction": str, "zone": "<zone>"}]}
+Otherwise reply {"status": "done", "report": ${REPORT_SHAPE}}`
+    : `This is the last round: grade now with what you have. Reply {"status": "done", "report": ${REPORT_SHAPE}}`}`;
 
   const res = await openai.responses.create({
     model: MODEL,
-    instructions: COACH,
+    instructions: SYSTEM,
     input: [{ role: "user", content: [{ type: "input_text", text: prompt }, ...images(frames)] }],
     text: { format: { type: "json_object" } },
   });
-  return parse<Analysis>(res.output_text);
+  const reply = parse<GuideReply>(res.output_text);
+  if (reply.status === "need_more" && !canAsk) throw new Error("model asked for more on last round");
+  return reply;
 }
 
-// Step 3: check scan, hair raised with comb/hands. Find dark spots, long hairs,
-// grade the fade, line-up, box-up and left/right symmetry.
-export async function checkScan(frames: string[], style: Style, analysis: Analysis | null) {
-  const prompt = `Target style: ${style.name}.
-${analysis ? `Earlier reading of the cut: ${analysis.target_summary}` : ""}
-In these frames the user has raised the hair with a comb or hands to expose problems.
-Find: dark spots (patches left longer / darker than the surrounding fade), long stray hairs,
-visible lines in the fade, a crooked or uneven line-up, and whether the box-up (back neckline)
-is level and centered. Compare the left and right sides for symmetry.
+// Upload mode: grade the photos / video frames as they are.
+export async function gradeUpload(frames: string[], style: Style, neckline: string, notes: string | null) {
+  const prompt = `${target(style, neckline, notes)}
 
-Return JSON:
-{
- "overall_score": number,          // 0-100, how close to a clean ${style.name}
- "verdict": str,                   // one sentence
- "flags": [{"zone": "top|crown|left_side|right_side|back|nape|lineup",
-            "issue": "dark_spot|long_hair|uneven_fade|lineup|box_up|asymmetry|other",
-            "severity": "low|medium|high", "where": str, "fix": str}],
- "fade": {"score": number, "notes": str},
- "lineup": {"score": number, "notes": str},
- "box_up": {"score": number, "notes": str},
- "symmetry": {"score": number, "notes": str},
- "next_step": str                  // the single most important fix to do now
-}
-Scores 0-10. Order flags from most to least important.`;
-
+Grade the haircut in these photos. Reply ${REPORT_SHAPE}`;
   const res = await openai.responses.create({
     model: MODEL,
-    instructions: COACH,
+    instructions: SYSTEM,
     input: [{ role: "user", content: [{ type: "input_text", text: prompt }, ...images(frames)] }],
     text: { format: { type: "json_object" } },
   });
   return parse<CheckReport>(res.output_text);
-}
-
-// Extra: an AI picture of the user with the finished style (from the front frame).
-// Returns base64 PNG, or null if the model declines or fails.
-export async function previewImage(frontFrame: string, style: Style): Promise<string | null> {
-  try {
-    const res = await openai.responses.create({
-      model: MODEL,
-      input: [
-        {
-          role: "user",
-          content: [
-            {
-              type: "input_text",
-              text: `Edit this photo so the same person has a fresh ${style.name} haircut (${style.description}). Keep their face, skin, expression, clothing and background exactly the same; change only the hair. Realistic barbershop result.`,
-            },
-            { type: "input_image", image_url: frontFrame, detail: "auto" },
-          ],
-        },
-      ],
-      tools: [{ type: "image_generation", size: "1024x1024", quality: "medium" }],
-    });
-    for (const item of res.output) {
-      if (item.type === "image_generation_call" && item.result) return item.result;
-    }
-    return null;
-  } catch (e) {
-    console.error("preview failed", e);
-    return null;
-  }
 }

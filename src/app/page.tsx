@@ -2,10 +2,12 @@ import Link from "next/link";
 import { getUser } from "@/lib/supabase/server";
 import SignInButton from "@/components/SignInButton";
 
-const STEPS = [
-  { n: "1", t: "360 scan", d: "Turn slowly in front of your phone. The AI reads your current cut and shows what the new style will look like." },
-  { n: "2", t: "Cut map", d: "A section-by-section plan for your head: which guard, which direction, where to use the finger shear." },
-  { n: "3", t: "Check scan", d: "Lift your hair and scan again. The AI flags dark spots, long hairs and grades your fade, line-up and box-up." },
+const CHECKS = [
+  ["Fade", "Dark spots, visible lines between guards, an uneven blend height."],
+  ["Box-up / taper", "Is the back neckline level, centered, with matching corners?"],
+  ["Line-up", "Clean, symmetrical edges at the front, temples and ears."],
+  ["Scissor work", "Steps, holes and choppy weight lines on top."],
+  ["Symmetry", "Left side vs right side, the thing you can't see yourself."],
 ];
 
 export default async function Home() {
@@ -14,41 +16,55 @@ export default async function Home() {
     <div className="space-y-12 py-6">
       <section className="space-y-5">
         <p className="text-sm font-medium uppercase tracking-widest text-amber-400">by Siggy Fades</p>
-        <h1 className="text-4xl font-bold leading-tight sm:text-5xl">
-          A barber in your phone for the back of your head.
-        </h1>
+        <h1 className="text-4xl font-bold leading-tight sm:text-5xl">A second pair of barber&apos;s eyes on every cut.</h1>
         <p className="text-lg text-neutral-300">
-          Self-cuts go wrong where you can&apos;t see: the back, the fade blend, the box-up. AI Haircut Coach watches
-          through your camera, maps every section, and checks your work. Pair it with the Siggy Fades finger
-          shear for a symmetrical back you can cut yourself.
+          Point your camera at a haircut. The AI walks you around the head, asks for the angles it needs, then
+          tells you exactly where the dark spots, lines and uneven edges are, and how to fix them.
         </p>
         {user ? (
-          <Link href="/dashboard" className="inline-block rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">
-            Go to my cuts →
-          </Link>
+          <Link href="/dashboard" className="inline-block rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">Go to my checks →</Link>
         ) : (
           <SignInButton />
         )}
-        <p className="text-sm text-neutral-500">First coached haircut free. Then $4.99 for 3.</p>
+        <p className="text-sm text-neutral-500">2 free checks. Then $4.99 for 5, or $19.99 for 30 for barbers.</p>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        {STEPS.map((s) => (
-          <div key={s.n} className="rounded-2xl border border-neutral-800 p-5">
-            <div className="mb-3 grid h-8 w-8 place-items-center rounded-full bg-amber-400 font-bold text-black">{s.n}</div>
-            <h3 className="font-semibold">{s.t}</h3>
-            <p className="mt-1 text-sm text-neutral-400">{s.d}</p>
-          </div>
-        ))}
+      <section className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-neutral-800 p-5">
+          <h3 className="font-semibold">Cutting your own hair</h3>
+          <p className="mt-1 text-sm text-neutral-400">
+            You can&apos;t see the back. The coach can. Scan, fix what it flags, scan again until it&apos;s clean.
+          </p>
+        </div>
+        <div className="rounded-2xl border border-neutral-800 p-5">
+          <h3 className="font-semibold">Barbers and stylists</h3>
+          <p className="mt-1 text-sm text-neutral-400">
+            A quick quality check before the client leaves the chair, and a history of your work per client.
+          </p>
+        </div>
       </section>
 
-      <section className="rounded-2xl border border-neutral-800 p-5">
-        <h2 className="font-semibold">The finger shear</h2>
-        <p className="mt-1 text-sm text-neutral-400">
-          Real 2.5&quot; shears mounted on a plate worn between your pointer and middle fingers, closed with your
-          pointer. Your hand becomes a steady, level guide, so the back and the box-up come out even. Set up which
-          hand you wear it on, and the coach tailors every instruction to it.
-        </p>
+      <section>
+        <h2 className="mb-3 font-semibold">What it checks</h2>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {CHECKS.map(([t, d]) => (
+            <div key={t} className="rounded-xl bg-neutral-900 p-4">
+              <p className="font-medium">{t}</p>
+              <p className="text-sm text-neutral-400">{d}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      <section className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-2xl border border-neutral-800 p-5">
+          <h3 className="font-semibold">Live scan</h3>
+          <p className="mt-1 text-sm text-neutral-400">The AI talks you around the head and asks for more angles when it isn&apos;t sure, like tilting down to show the nape.</p>
+        </div>
+        <div className="rounded-2xl border border-neutral-800 p-5">
+          <h3 className="font-semibold">Upload</h3>
+          <p className="mt-1 text-sm text-neutral-400">Already have photos or a video? Drop them in and get the same report.</p>
+        </div>
       </section>
     </div>
   );
