@@ -2,7 +2,9 @@ import "server-only";
 import OpenAI from "openai";
 import type { Style } from "./styles";
 
-const openai = new OpenAI(); // reads OPENAI_API_KEY from the environment
+// Created on first use (not at build time), reading OPENAI_API_KEY from the environment.
+let client: OpenAI | null = null;
+const openai = () => (client ??= new OpenAI());
 const MODEL = process.env.OPENAI_MODEL || "gpt-5.5";
 
 export type Zone = "top" | "crown" | "left_side" | "right_side" | "back" | "nape" | "front_lineup";
@@ -100,7 +102,7 @@ up to 3 specific new angles. Instructions must be short and spoken-friendly, e.g
 Otherwise reply {"status": "done", "report": ${REPORT_SHAPE}}`
     : `This is the last round: grade now with what you have. Reply {"status": "done", "report": ${REPORT_SHAPE}}`}`;
 
-  const res = await openai.responses.create({
+  const res = await openai().responses.create({
     model: MODEL,
     instructions: SYSTEM,
     input: [{ role: "user", content: [{ type: "input_text", text: prompt }, ...images(frames)] }],
@@ -116,7 +118,7 @@ export async function gradeUpload(frames: string[], style: Style, neckline: stri
   const prompt = `${target(style, neckline, notes)}
 
 Grade the haircut in these photos. Reply ${REPORT_SHAPE}`;
-  const res = await openai.responses.create({
+  const res = await openai().responses.create({
     model: MODEL,
     instructions: SYSTEM,
     input: [{ role: "user", content: [{ type: "input_text", text: prompt }, ...images(frames)] }],
