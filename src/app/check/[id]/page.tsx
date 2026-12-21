@@ -20,6 +20,14 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const reports = (results ?? []).map((r) => ({ id: r.id as string, report: r.result as CheckReport }))
     .filter((r) => Array.isArray(r.report?.categories));
   const [latest, ...earlier] = reports;
+
+  // Short-lived links to the photos each report was graded on, so flags can be drawn on them.
+  const allPaths = [...new Set(reports.flatMap((r) => r.report.frame_paths ?? []))];
+  const signed = allPaths.length
+    ? (await supabase.storage.from("scans").createSignedUrls(allPaths, 60 * 60)).data ?? []
+    : [];
+  const urlFor = new Map(signed.filter((x) => x.signedUrl).map((x) => [x.path, x.signedUrl]));
+  const photos = (r: CheckReport) => (r.frame_paths ?? []).map((p) => urlFor.get(p) ?? "");
   const neck = NECKLINES.find((n) => n.key === session.neckline)?.name;
   const darkSpots = (r: CheckReport) => r.flags.filter((f) => f.issue === "dark_spot").length;
 
@@ -33,7 +41,7 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
         {session.notes && <p className="mt-1 text-sm text-neutral-400">“{session.notes}”</p>}
       </div>
 
-      {latest && <Report report={latest.report} />}
+      {latest && <Report report={latest.report} photos={photos(latest.report)} />}
 
       <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method}
         focus={focus} hasReport={!!latest} />
@@ -47,7 +55,7 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
           </p>
           <details className="text-sm">
             <summary className="cursor-pointer text-neutral-400">Earlier checks</summary>
-            <div className="mt-2 space-y-3">{earlier.map((r) => <Report key={r.id} report={r.report} />)}</div>
+            <div className="mt-2 space-y-3">{earlier.map((r) => <Report key={r.id} report={r.report} photos={photos(r.report)} />)}</div>
           </details>
         </section>
       )}

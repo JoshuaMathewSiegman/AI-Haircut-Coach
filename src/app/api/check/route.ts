@@ -37,7 +37,7 @@ export async function POST(req: Request) {
   // Keep the first pass and the newest follow-up angles if there are too many.
   const paths = scans.flatMap((s) => s.frame_paths as string[]);
   const chosen = paths.length > MAX_FRAMES ? [...paths.slice(0, 8), ...paths.slice(-(MAX_FRAMES - 8))] : paths;
-  const frames = await loadFrames(supabase, chosen);
+  const { urls: frames, paths: framePaths } = await loadFrames(supabase, chosen);
   if (frames.length < 2) return NextResponse.json({ error: "Not enough photos. Add at least 2." }, { status: 400 });
 
   try {
@@ -54,6 +54,7 @@ export async function POST(req: Request) {
     } else {
       report = await gradeUpload(frames, target);
     }
+    report.frame_paths = framePaths; // lets the report page draw each flag on the right photo
 
     await admin.from("ai_results").insert({
       session_id: sessionId, user_id: user.id, scan_id: scans.at(-1)!.id, kind: "check", result: report,

@@ -13,6 +13,8 @@ export type Flag = {
   severity: "low" | "medium" | "high";
   where: string; // plain-language location, e.g. "back left, just above the occipital bone"
   fix: string;
+  frame?: number; // 1-based number of the image where this problem shows most clearly
+  box?: [number, number, number, number]; // [x, y, width, height] in that image, each 0-1 from the top-left
 };
 
 export type CategoryScore = { key: string; name: string; score: number; notes: string }; // score 0-10
@@ -34,6 +36,7 @@ export type CheckReport = {
   next_step: string;
   confidence: number; // 0-1
   not_visible: string[];
+  frame_paths?: string[]; // storage paths of the images the AI saw, in order (added by the server)
 };
 
 export type GuideReply =
@@ -51,11 +54,19 @@ How to grade:
   A dark spot is a patch where the hair is visibly LONGER than the gradient around it.
 - Always say WHERE in plain words ("back left, 2 cm above the occipital bone").
 - Never guess about areas you cannot see clearly: list them in not_visible and lower confidence.
+- For every flag, mark it on the photo: "frame" is the number of the image where it shows most clearly
+  (images are labelled "Image 1", "Image 2", ...), and "box" is a tight rectangle around the problem in that
+  image as [x, y, width, height], each a fraction 0-1 of the image size measured from the top-left corner.
+  Box the hair itself (the dark patch, the line, the uneven edge), not the whole head.
 - Scores: 10 = shop-quality, 8 = good with tiny touch-ups, 6 = noticeable issues, 4 or less = needs real work.
 Always reply with a single json object and nothing else.`;
 
+// Each image is preceded by a label so the AI can say which one a problem is in.
 function images(frames: string[]) {
-  return frames.map((url) => ({ type: "input_image" as const, image_url: url, detail: "high" as const }));
+  return frames.flatMap((url, i) => [
+    { type: "input_text" as const, text: `Image ${i + 1}` },
+    { type: "input_image" as const, image_url: url, detail: "high" as const },
+  ]);
 }
 
 function parse<T>(text: string): T {
@@ -83,7 +94,8 @@ ${cats}`,
  },
  "categories": [{"key": string, "name": string, "score": number, "notes": string}],  // exactly the keys above
  "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
-            "severity": "low|medium|high", "where": string, "fix": string}],   // most important first; empty if clean
+            "severity": "low|medium|high", "where": string, "fix": string,
+            "frame": number, "box": [x, y, w, h]}],   // most important first; empty if clean
  "next_step": string,         // the single most important fix right now
  "confidence": number,        // 0-1
  "not_visible": [string]

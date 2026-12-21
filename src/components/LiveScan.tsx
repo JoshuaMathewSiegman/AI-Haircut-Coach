@@ -38,7 +38,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function LiveScan({ sessionId, userId, audience, focus, onDone, onNoCredits }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const front = audience === "self"; // self: selfie camera; barber: back camera at the client
+  // Starts on the selfie camera for "my haircut" and the back camera for a client,
+  // but either can be flipped with the button on the preview.
+  const [facing, setFacing] = useState<"user" | "environment">(audience === "self" ? "user" : "environment");
+  const front = facing === "user";
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "countdown" | "capturing" | "thinking">("idle");
@@ -51,7 +54,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
     (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: front ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false,
         });
         if (cancelled) return stream.getTracks().forEach((t) => t.stop());
@@ -70,7 +73,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
       streamRef.current?.getTracks().forEach((t) => t.stop());
       if ("speechSynthesis" in window) window.speechSynthesis.cancel();
     };
-  }, [front]);
+  }, [facing]);
 
   function grab() {
     const v = videoRef.current!;
@@ -146,6 +149,13 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
             AI asked for more angles · round {round}
           </span>
         )}
+        {phase === "idle" && (
+          <button onClick={() => { setReady(false); setFacing(front ? "environment" : "user"); }} disabled={!ready}
+            aria-label="Flip camera"
+            className="absolute right-3 top-3 rounded-full bg-black/60 px-3 py-1.5 text-sm font-medium text-white backdrop-blur disabled:opacity-40">
+            ⟲ {front ? "Back camera" : "Front camera"}
+          </button>
+        )}
         {!ready && !error && <div className="absolute inset-0 grid place-items-center text-neutral-400">Starting camera…</div>}
       </div>
 
@@ -162,7 +172,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
         Start live scan
       </button>
       <p className="text-xs text-neutral-500">
-        {front
+        {audience === "self"
           ? `Prop the phone at head height, 2–3 feet away, good light. The app will only look at: ${FOCUS[focus].zones}. Hair dry.`
           : `Hold the phone 2–3 feet from the client's head, good light, hair dry. Covering: ${FOCUS[focus].zones}.`}
       </p>
