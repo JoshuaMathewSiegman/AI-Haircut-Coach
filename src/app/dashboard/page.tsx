@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { FOCUS, targetLabel, type FocusKey } from "@/lib/spec";
 import BuyButton from "@/components/BuyButton";
+import CancelPlan from "@/components/CancelPlan";
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const { supabase, user } = await getUser();
@@ -14,6 +15,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     supabase.from("sessions").select("*").order("created_at", { ascending: false }),
   ]);
   const credits = profile?.credits ?? 0;
+  const unlimitedUntil = profile?.unlimited_until ? new Date(profile.unlimited_until) : null;
+  const unlimited = !!unlimitedUntil && unlimitedUntil > new Date();
   const drafts = sessions?.filter((s) => !s.saved) ?? [];
   const savedCount = (sessions?.length ?? 0) - drafts.length;
 
@@ -42,22 +45,39 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       </div>
 
       {sp.checkout === "success" && <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">Payment received. Checks added.</p>}
+      {sp.checkout === "unlimited" && <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">You&apos;re on Unlimited. Check as much as you like.</p>}
       {sp.checkout === "cancelled" && <p className="rounded-lg bg-neutral-900 p-3 text-sm text-neutral-300">Checkout cancelled. No charge.</p>}
 
       <section className="space-y-4 rounded-2xl border border-neutral-800 p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm text-neutral-400">AI checks left</p>
-            <p className="text-3xl font-bold">{credits}</p>
+            {unlimited ? (
+              <>
+                <p className="text-sm text-neutral-400">Plan</p>
+                <p className="text-3xl font-bold">Unlimited</p>
+                <p className="text-xs text-neutral-500">
+                  {profile?.unlimited_cancelling ? "Ends" : "Renews"} {unlimitedUntil!.toLocaleDateString()}
+                </p>
+              </>
+            ) : (
+              <>
+                <p className="text-sm text-neutral-400">AI checks left</p>
+                <p className="text-3xl font-bold">{credits}</p>
+              </>
+            )}
           </div>
           <Link href="/check/new" className="rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">
             New check
           </Link>
         </div>
-        <div className="flex flex-wrap gap-2 border-t border-neutral-800 pt-4">
-          <BuyButton pack="self" label="5 checks — $4.99" />
-          <BuyButton pack="pro" label="Barber Pro: 30 checks — $19.99" />
-        </div>
+        {unlimited ? (
+          <div className="border-t border-neutral-800 pt-3"><CancelPlan cancelling={!!profile?.unlimited_cancelling} /></div>
+        ) : (
+          <div className="flex flex-wrap gap-2 border-t border-neutral-800 pt-4">
+            <BuyButton plan="unlimited" label="Unlimited — $8.99/month" />
+            <BuyButton plan="pack" label="5 checks — $4.99" />
+          </div>
+        )}
       </section>
 
       <Link href="/book" className="flex items-center justify-between rounded-2xl border border-neutral-800 p-5 hover:border-neutral-600">

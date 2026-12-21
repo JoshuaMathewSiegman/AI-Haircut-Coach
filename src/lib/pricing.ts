@@ -1,6 +1,7 @@
-// Two customers, two packs (Stripe test mode). One credit = one completed AI check.
-export const PACKS = {
-  self: { credits: 5, amount_cents: 499, name: "Self-Cut Pack — 5 AI checks" },
-  pro: { credits: 30, amount_cents: 1999, name: "Barber Pro Pack — 30 AI checks" },
-} as const;
-export type PackKey = keyof typeof PACKS;
+// Pricing (Stripe test mode):
+//  - 5 free checks for every new account
+//  - Pay as you go: 5 checks for $4.99 ($0.99 each, bundled so card fees hit once)
+//  - Unlimited: $8.99 / month (fair use: 100 checks per 30 days)
+export const PACK = { credits: 5, amount_cents: 499, name: "5 AI haircut checks" };
+export const UNLIMITED = { amount_cents: 899, name: "AI Haircut Coach Unlimited", fairUse: 100 };
+export type PlanKey = "pack" | "unlimited";

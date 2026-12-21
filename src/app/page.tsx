@@ -26,7 +26,7 @@ export default async function Home() {
         ) : (
           <SignInButton />
         )}
-        <p className="text-sm text-neutral-500">2 free checks. Then $4.99 for 5, or $19.99 for 30 for barbers.</p>
+        <p className="text-sm text-neutral-500">5 free checks. Then $0.99 a check (5 for $4.99) or unlimited for $8.99/month.</p>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

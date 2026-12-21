@@ -3,6 +3,8 @@ import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadFrames } from "@/lib/frames";
 import { guidedCheck, gradeUpload } from "@/lib/ai";
+import { hasUnlimited } from "@/lib/plan";
+import { UNLIMITED } from "@/lib/pricing";
 import { FOCUS, type Target, type FocusKey } from "@/lib/spec";
 
 export const maxDuration = 60;
@@ -26,7 +28,18 @@ export async function POST(req: Request) {
     admin.from("profiles").select("credits").eq("id", user.id).single(),
   ]);
   if (!session || !scans?.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
-  if ((profile?.credits ?? 0) < 1) return NextResponse.json({ error: "no_credits" }, { status: 402 });
+  // Unlimited plan: no credits spent (fair use: 100 checks per 30 days). Otherwise one credit per graded check.
+  const unlimited = await hasUnlimited(admin, user.id);
+  if (unlimited) {
+    const since = new Date(Date.now() - 30 * 864e5).toISOString();
+    const { count } = await admin.from("ai_results").select("id", { count: "exact", head: true })
+      .eq("user_id", user.id).eq("kind", "check").gte("created_at", since);
+    if ((count ?? 0) >= UNLIMITED.fairUse) {
+      return NextResponse.json({ error: "You've hit the fair-use limit of 100 checks this month." }, { status: 429 });
+    }
+  } else if ((profile?.credits ?? 0) < 1) {
+    return NextResponse.json({ error: "no_credits" }, { status: 402 });
+  }
 
   if (!(session.focus in FOCUS)) return NextResponse.json({ error: "Unknown focus" }, { status: 400 });
   const target: Target = {
@@ -60,7 +73,7 @@ export async function POST(req: Request) {
       session_id: sessionId, user_id: user.id, scan_id: scans.at(-1)!.id, kind: "check", result: report,
     });
     await admin.from("sessions").update({ status: "done", score: report.overall_score }).eq("id", sessionId);
-    await admin.from("profiles").update({ credits: (profile?.credits ?? 1) - 1 }).eq("id", user.id);
+    if (!unlimited) await admin.from("profiles").update({ credits: (profile?.credits ?? 1) - 1 }).eq("id", user.id);
     return NextResponse.json({ status: "done", report });
   } catch (e) {
     console.error(e);

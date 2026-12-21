@@ -27,8 +27,8 @@ export default function CheckRunner(p: {
         <div className="space-y-3 rounded-2xl border border-amber-400/50 p-5">
           <p>You&apos;re out of checks. Your photos are saved; grab a pack and run the check again.</p>
           <div className="flex flex-wrap gap-2">
-            <BuyButton pack="self" label="5 checks — $4.99" />
-            <BuyButton pack="pro" label="Barber Pro: 30 checks — $19.99" />
+            <BuyButton plan="unlimited" label="Unlimited — $8.99/month" />
+            <BuyButton plan="pack" label="5 checks — $4.99" />
           </div>
         </div>
       )}
