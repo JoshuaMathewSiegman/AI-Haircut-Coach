@@ -38,7 +38,10 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function LiveScan({ sessionId, userId, audience, focus, onDone, onNoCredits }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const front = audience === "self"; // self: selfie camera; barber: back camera at the client
+  // Default: selfie camera for your own hair, main (back) camera for a client.
+  // Either can be switched; the back camera is sharper and better for the AI.
+  const [front, setFront] = useState(audience === "self");
+  const self = audience === "self";
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [phase, setPhase] = useState<"idle" | "countdown" | "capturing" | "thinking">("idle");
@@ -51,7 +54,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
     (async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: front ? "user" : "environment", width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { facingMode: { ideal: front ? "user" : "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
           audio: false,
         });
         if (cancelled) return stream.getTracks().forEach((t) => t.stop());
@@ -102,7 +105,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
 
     const scanIds: string[] = [];
     try {
-      let frames = await capture(front ? FOCUS[focus].selfPass : FOCUS[focus].barberPass, GAP_MS);
+      let frames = await capture(self ? FOCUS[focus].selfPass : FOCUS[focus].barberPass, GAP_MS);
       for (let r = 1; r <= 3; r++) {
         setRound(r);
         setPhase("thinking");
@@ -157,12 +160,18 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
       )}
       {error && <p className="rounded-lg bg-red-950 p-3 text-sm text-red-200">{error}</p>}
 
-      <button onClick={run} disabled={!ready || phase !== "idle"}
-        className="w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black disabled:opacity-40">
-        Start live scan
-      </button>
+      <div className="flex gap-2">
+        <button onClick={run} disabled={!ready || phase !== "idle"}
+          className="flex-1 rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black disabled:opacity-40">
+          Start live scan
+        </button>
+        <button onClick={() => { setReady(false); setFront((f) => !f); }} disabled={phase !== "idle"}
+          className="rounded-xl border border-neutral-700 px-4 py-3 text-sm disabled:opacity-40">
+          {front ? "Use back camera" : "Use selfie camera"}
+        </button>
+      </div>
       <p className="text-xs text-neutral-500">
-        {front
+        {self
           ? `Prop the phone at head height, 2–3 feet away, good light. The app will only look at: ${FOCUS[focus].zones}. Hair dry.`
           : `Hold the phone 2–3 feet from the client's head, good light, hair dry. Covering: ${FOCUS[focus].zones}.`}
       </p>
