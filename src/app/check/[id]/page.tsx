@@ -32,7 +32,8 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const photoSets = await Promise.all(reports.map((r) => sign(r.report.frame_paths)));
   const neck = NECKLINES.find((n) => n.key === session.neckline)?.name;
   const darkSpots = (r: CheckReport) => r.flags.filter((f) => f.issue === "dark_spot").length;
-  const alreadyDisputed = !!latest && (!!latest.report.dispute || reports.some((r) => r.report.disputed_from === latest.id));
+  const disputeCount = reports.filter((r) => r.report.disputed_from).length;
+  const canDispute = !!latest && disputeCount < 3;
   const client = session.clients as { id: string; name: string } | null;
   const clientName = client?.name ?? session.client_name;
 
@@ -61,14 +62,18 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
 
       {latest?.report.dispute && (
         <p className="rounded-xl bg-neutral-900 p-3 text-sm">
-          <span className="text-amber-300">Adjusted for client preference</span> (was {latest.report.original_score}) —
-          <span className="text-neutral-400"> “{latest.report.dispute}”</span>
+          <span className="text-amber-300">Re-graded with your corrections</span> (was {latest.report.original_score})
+          {latest.report.corrections?.length ? (
+            <span className="mt-1 block text-neutral-400">
+              {latest.report.corrections.map((c) => `#${c.n}${c.what ? ` ${c.what}` : ""}: ${c.reason}`).join(" · ")}
+            </span>
+          ) : <span className="text-neutral-400"> — “{latest.report.dispute}”</span>}
         </p>
       )}
-      {latest && <Report report={latest.report} photoUrls={photoSets[0]} />}
+      {latest && <Report report={latest.report} photoUrls={photoSets[0]} correct={canDispute ? { sessionId: id, resultId: latest.id } : undefined} />}
 
-      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={anglesFor(focus, session.step)}
-        latestResultId={latest?.id ?? null} canDispute={!!latest && !alreadyDisputed}
+      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={anglesFor(focus, session.step)} photosClean={session.photos_clean}
+        latestResultId={latest?.id ?? null} canDispute={canDispute}
         saved={session.saved} isPublic={session.is_public} profilePublic={!!profile?.is_public && !!profile?.handle}
         consentOk={session.audience !== "barber" || session.client_consent} />
 

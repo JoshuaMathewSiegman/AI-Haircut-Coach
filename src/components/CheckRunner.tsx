@@ -7,19 +7,28 @@ import UploadCheck from "./UploadCheck";
 import BuyButton from "./BuyButton";
 import AfterGrade from "./AfterGrade";
 import type { FocusKey } from "@/lib/spec";
+import { createClient } from "@/lib/supabase/client";
 
 // Runs a check (live or upload). Once graded, shows the after-grade actions;
 // "Re-check" opens the camera/upload again for an updated version of the cut.
 export default function CheckRunner(p: {
   sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; focus: FocusKey;
   latestResultId: string | null; canDispute: boolean; saved: boolean; isPublic: boolean;
-  profilePublic: boolean; consentOk: boolean;
+  profilePublic: boolean; consentOk: boolean; photosClean: boolean | null;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(!p.latestResultId);
   const [method, setMethod] = useState(p.method);
   const [noCredits, setNoCredits] = useState(false);
+  const [clean, setClean] = useState<boolean | null>(p.photosClean);
   const done = () => { setOpen(false); router.refresh(); };
+
+  // Tell the AI whether loose clippings may still be on the skin, so it doesn't mistake them for uncut hair.
+  async function setPhotosClean(v: boolean) {
+    const next = clean === v ? null : v;
+    setClean(next);
+    await createClient().from("sessions").update({ photos_clean: next }).eq("id", p.sessionId);
+  }
 
   return (
     <div className="space-y-4">
@@ -35,6 +44,15 @@ export default function CheckRunner(p: {
 
       {open ? (
         <>
+          <div className="space-y-1">
+            <p className="text-xs text-neutral-500">Is the hair dusted off in these photos?</p>
+            <div className="flex gap-2">
+              {([[true, "Dusted clean"], [false, "Loose hair still on"]] as const).map(([v, label]) => (
+                <button key={label} onClick={() => setPhotosClean(v)}
+                  className={`rounded-lg px-3 py-1.5 text-sm ${clean === v ? "bg-amber-400 text-black" : "border border-neutral-700"}`}>{label}</button>
+              ))}
+            </div>
+          </div>
           <div className="flex items-center gap-2 text-sm">
             {(["upload", "live"] as const).map((m) => (
               <button key={m} onClick={() => setMethod(m)}

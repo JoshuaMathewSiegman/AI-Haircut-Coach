@@ -169,6 +169,7 @@ export type Target = {
   focus: FocusKey; cut_type: string | null; height: string | null; compression: string | null;
   finish: string | null; neckline: string | null; notes: string | null;
   lineup_style?: string | null; beard?: string | null;
+  photos_clean?: boolean | null;
   step?: string | null; question?: string | null;
 };
 

@@ -43,6 +43,7 @@ export type CheckReport = {
   left_right?: LeftRight | null;
   frame_paths?: string[];  // storage paths of the photos the AI saw, in Frame order (added by the server)
   dispute?: string;        // set on a re-grade: the barber's explanation
+  corrections?: { n: number; reason: string; note?: string; what?: string }[]; // per-point corrections that led to this re-grade
   disputed_from?: string;  // id of the grade that was disputed
   original_score?: number; // score before the dispute
   overall_score: number;   // 0-100
@@ -89,6 +90,9 @@ How to judge:
 - Selfie photos are mirrored. Account for that when saying left or right.
 - Scores: 95-100 flawless; 85-94 client-ready with tiny touch-ups; 70-84 noticeable fixes needed;
   under 70 clear problems. Category scores 0-10; use null when a category does not apply.
+- Loose clippings are not uncut hair: cut hairs lying on the neck, ears, skin or clothes are NOT part of the
+  haircut. Only judge hair growing from the scalp. If you can't tell loose hair from uncut hair, say so
+  instead of flagging it.
 - Never guess about areas you cannot see: list them in not_visible and lower confidence.
 Always reply with a single json object and nothing else.`;
 
@@ -135,7 +139,18 @@ function shape(extra = "") {
 }`;
 }
 
+function photoNote(t: Target) {
+  if (t.photos_clean === false) return "\nPHOTO NOTE: the user says loose cut hair is still on the neck/skin (not dusted off). Expect loose clippings; do NOT flag them as uncut hair or dark spots.";
+  if (t.photos_clean === true) return "\nPHOTO NOTE: the user says the hair was dusted clean before these photos.";
+  return "";
+}
+
 function brief(t: Target) {
+  const b = briefInner(t);
+  return { ...b, text: b.text + photoNote(t) };
+}
+
+function briefInner(t: Target) {
   if (t.focus === "custom") return customBrief(t);
   const focus = FOCUS[t.focus];
   const cats = categoriesFor(t)
@@ -214,22 +229,31 @@ export async function gradeUpload(frames: string[], t: Target) {
   return ask<CheckReport>(`${b.text}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`, frames);
 }
 
-// Dispute: the barber explains why part of the cut was intentional (client preference).
-// Re-grade the same photos with that context: don't penalize what was asked for,
-// still flag real technical mistakes.
-export async function regradeWithContext(frames: string[], t: Target, original: CheckReport, reason: string) {
+export type Correction = { n: number; reason: string; note?: string };
+
+// Dispute: the barber corrects specific points (and/or adds an overall note).
+// Re-grade the same photos: accept the corrections unless the photos clearly
+// contradict them, don't penalize intentional choices, still flag real mistakes.
+export async function regradeWithContext(frames: string[], t: Target, original: CheckReport, reason: string, corrections: Correction[] = []) {
   const b = brief(t);
+  const points = corrections.map((c) => {
+    const f = original.flags[c.n - 1];
+    return f ? `- Point ${c.n} ("${f.what || f.label || f.issue}", ${f.where}): the barber says ${c.reason}${c.note ? `: "${c.note}"` : ""}.` : "";
+  }).filter(Boolean).join("\n");
   const prompt = `${b.text}
 
 You judged this haircut before: overall ${original.overall_score}. Your verdict: "${original.verdict}".
 ${original.read ? `You read it as: "${original.read}".` : ""}
-Your flags were: ${original.flags.map((f) => `${f.issue} at ${f.where}`).join("; ") || "none"}.
+Your points were:
+${original.flags.map((f, i) => `${i + 1}. ${f.what || f.issue} at ${f.where}`).join("\n") || "none"}
 
-The barber disputes the grade and explains: "${reason}"
+The barber corrects you.
+${points ? `Point by point:\n${points}` : ""}
+${reason ? `Overall note: "${reason}"` : ""}
 
-Re-judge the same photos. Where the explanation shows something was intentional or the client's personal
-preference, judge it against THAT request and do not penalize it. If the explanation corrects how you read
-the cut, use their reading. Real technical mistakes (dark spots, lines in the blend, uneven or crooked edges)
-still count. In the verdict, say briefly what changed and why. Reply json: ${b.shape}`;
+Re-judge the same photos. Accept each correction unless the photos clearly show otherwise (then say why, kindly).
+Remove corrected points, don't let them lower the score, and don't re-add them in other words. Where something was
+intentional or the client's preference, judge it against THAT. If they correct how you read the cut, use their reading.
+Real technical mistakes that were not corrected still count. In the verdict, say briefly what changed. Reply json: ${b.shape}`;
   return ask<CheckReport>(prompt, frames);
 }

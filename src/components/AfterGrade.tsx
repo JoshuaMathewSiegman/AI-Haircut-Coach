@@ -65,14 +65,14 @@ export default function AfterGrade(p: {
         <Link href="/dashboard" className={`${btn} border border-neutral-700 text-center`}>Done</Link>
         <button onClick={p.onRecheck} className={`${btn} border border-neutral-700`}>Re-check</button>
         <button onClick={() => setDisputing(!disputing)} disabled={!p.canDispute}
-          className={`${btn} border border-neutral-700`} title={p.canDispute ? "" : "Already disputed"}>
+          className={`${btn} border border-neutral-700`} title={p.canDispute ? "" : "Already corrected 3 times"}>
           Dispute
         </button>
       </div>
 
       {disputing && (
         <div className="space-y-2 rounded-xl border border-neutral-700 p-3">
-          <p className="text-sm">Why is the grade off? Explain what was intentional or the client&apos;s preference.</p>
+          <p className="text-sm">Why is the overall grade off? <span className="text-neutral-400">(To fix single points, tap “✗ This isn&apos;t right” under that point instead.)</span></p>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} maxLength={600}
             placeholder="e.g. Client asked for a softer, rounded neckline and wanted the top left heavy — that's their style."
             className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2.5 text-sm" />

@@ -46,6 +46,7 @@ export async function POST(req: Request) {
     focus: session.focus as FocusKey, cut_type: session.cut_type, height: session.height,
     compression: session.compression, finish: session.finish, neckline: session.neckline, notes: session.notes,
     step: session.step, question: session.question, lineup_style: session.lineup_style, beard: session.beard,
+    photos_clean: session.photos_clean,
   };
 
   // Keep the first pass and the newest follow-up angles if there are too many.

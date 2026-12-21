@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import type { CheckReport, Flag } from "@/lib/ai";
 
 // Quick view first: score, then the photos with an arrow + short label pointing
@@ -117,8 +118,39 @@ const KIND = {
 // 3) Path to 100: ordered steps with points
 // 4) Left vs right: photos side by side + every difference
 // 5) Details folded away
-export default function Report({ report, photoUrls = [] }: { report: CheckReport; photoUrls?: string[] }) {
+const REASONS = [
+  "That's loose hair, not uncut",
+  "Intentional / client's preference",
+  "That's lighting or a shadow",
+  "It's not there",
+  "Wrong spot or wrong side",
+];
+
+export default function Report({ report, photoUrls = [], correct }: {
+  report: CheckReport; photoUrls?: string[];
+  correct?: { sessionId: string; resultId: string }; // set = this grade can be corrected point by point
+}) {
+  const router = useRouter();
   const [active, setActive] = useState<number | null>(null);
+  const [fixes, setFixes] = useState<Record<number, { reason: string; note: string }>>({});
+  const [editing, setEditing] = useState<number | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
+
+  async function sendCorrections() {
+    if (!correct) return;
+    setSending(true); setSendError(null);
+    const corrections = Object.entries(fixes).map(([n, v]) => ({ n: Number(n), reason: v.reason, note: v.note || undefined }));
+    const res = await fetch("/api/dispute", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sessionId: correct.sessionId, resultId: correct.resultId, corrections }),
+    });
+    const data = await res.json().catch(() => ({}));
+    setSending(false);
+    if (!res.ok) return setSendError(data.error ?? "Couldn't re-grade.");
+    setFixes({}); setEditing(null);
+    router.refresh();
+  }
   const [details, setDetails] = useState(false);
   const pick = (n: number) => setActive(active === n ? null : n);
 
@@ -142,8 +174,9 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
   const FlagLine = ({ m }: { m: Mark }) => {
     const f = m.flag;
     const k = KIND[f.kind ?? "fix"] ?? KIND.fix;
+    const fixed = fixes[m.n];
     return (
-      <li onClick={() => pick(m.n)} className={`cursor-pointer rounded-xl border p-3 text-sm ${active === m.n ? "border-white" : "border-neutral-800"}`}>
+      <li onClick={() => pick(m.n)} className={`cursor-pointer rounded-xl border p-3 text-sm ${fixed ? "border-sky-500 opacity-70" : active === m.n ? "border-white" : "border-neutral-800"}`}>
         <div className="flex items-center gap-2">
           <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-black" style={{ background: COLOR[f.severity] ?? COLOR.low }}>{m.n}</span>
           <span className="font-semibold">{f.what || f.label || ISSUE[f.issue]}</span>
@@ -153,6 +186,32 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
         <p className="mt-1">✂️ {f.fix}</p>
         {f.why && <p className="mt-1 text-neutral-400">Why: {f.why}</p>}
         {f.kind === "preference" && f.preference_note && <p className="mt-1 text-sky-300">Fine to leave if: {f.preference_note}</p>}
+
+        {correct && (
+          <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+            {fixed ? (
+              <p className="text-sky-300">
+                ✎ Marked wrong: {fixed.reason}{fixed.note ? ` (${fixed.note})` : ""}{" "}
+                <button className="text-neutral-400 underline" onClick={() => { const c = { ...fixes }; delete c[m.n]; setFixes(c); }}>undo</button>
+              </p>
+            ) : editing === m.n ? (
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-1.5">
+                  {REASONS.map((r) => (
+                    <button key={r} className="rounded-full border border-neutral-600 px-2.5 py-1 text-xs hover:border-sky-400"
+                      onClick={() => { setFixes({ ...fixes, [m.n]: { reason: r, note: (document.getElementById(`note-${m.n}`) as HTMLInputElement | null)?.value ?? "" } }); setEditing(null); }}>
+                      {r}
+                    </button>
+                  ))}
+                </div>
+                <input id={`note-${m.n}`} placeholder="Optional: say more, then tap a reason"
+                  className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2 text-xs" />
+              </div>
+            ) : (
+              <button className="text-xs text-neutral-400 underline" onClick={() => setEditing(m.n)}>✗ This isn&apos;t right</button>
+            )}
+          </div>
+        )}
       </li>
     );
   };
@@ -246,6 +305,15 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
       )}
 
       <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200"><b>Start here:</b> {report.next_step}</p>
+
+      {Object.keys(fixes).length > 0 && (
+        <div className="sticky bottom-3 z-10 space-y-2 rounded-xl bg-sky-600 p-3 text-white shadow-lg">
+          <button onClick={sendCorrections} disabled={sending} className="w-full font-semibold disabled:opacity-60">
+            {sending ? "Re-grading with your corrections…" : `Re-grade with ${Object.keys(fixes).length} correction${Object.keys(fixes).length > 1 ? "s" : ""} (free)`}
+          </button>
+          {sendError && <p className="text-xs">{sendError}</p>}
+        </div>
+      )}
 
       {/* 5. Details */}
       <button onClick={() => setDetails(!details)} className="text-sm text-neutral-400">
