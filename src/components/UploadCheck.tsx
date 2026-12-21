@@ -21,21 +21,63 @@ async function imageToJpeg(file: File) {
   return out;
 }
 
-async function videoToFrames(file: File, count: number) {
+// Wait for a media event, but never forever (iPhone Safari sometimes skips events).
+function once(el: HTMLMediaElement, events: string[], ms: number) {
+  return new Promise<boolean>((resolve) => {
+    const done = (ok: boolean) => { events.forEach((e) => el.removeEventListener(e, onOk)); el.removeEventListener("error", onErr); clearTimeout(t); resolve(ok); };
+    const onOk = () => done(true);
+    const onErr = () => done(false);
+    events.forEach((e) => el.addEventListener(e, onOk));
+    el.addEventListener("error", onErr);
+    const t = setTimeout(() => done(false), ms);
+  });
+}
+
+// Pull evenly spaced still frames out of a video, on the phone.
+// iPhone Safari only decodes a video that's in the page, set to play inline and
+// briefly "played", so we do all of that, and give up cleanly instead of hanging.
+async function videoToFrames(file: File, count: number, onProgress: (n: number) => void) {
   const url = URL.createObjectURL(file);
   const v = document.createElement("video");
-  v.src = url;
   v.muted = true;
   v.playsInline = true;
-  await new Promise((r, j) => { v.onloadeddata = r; v.onerror = j; });
-  const frames: string[] = [];
-  for (let i = 0; i < count; i++) {
-    v.currentTime = (v.duration * (i + 0.5)) / count; // evenly spaced through the clip
-    await new Promise((r) => { v.onseeked = r; });
-    frames.push(toJpeg(v, v.videoWidth, v.videoHeight));
+  v.setAttribute("playsinline", "");
+  v.setAttribute("muted", "");
+  v.preload = "auto";
+  v.style.cssText = "position:fixed;left:-9999px;top:0;width:2px;height:2px;opacity:0;";
+  document.body.appendChild(v);
+  v.src = url;
+  v.load();
+  try {
+    if (!(await once(v, ["loadedmetadata"], 15000))) throw new Error("Couldn't open that video.");
+    // Prime decoding (needed on iPhone before seeking works).
+    try { await v.play(); v.pause(); } catch { /* autoplay can be refused; seeking usually still works */ }
+    await once(v, ["loadeddata", "canplay"], 4000);
+
+    let duration = v.duration;
+    if (!Number.isFinite(duration) || duration <= 0) {
+      // Some recordings report an unknown length until you seek far ahead.
+      v.currentTime = 1e6;
+      await once(v, ["seeked", "durationchange"], 4000);
+      duration = Number.isFinite(v.duration) ? v.duration : 10;
+    }
+
+    const frames: string[] = [];
+    for (let i = 0; i < count; i++) {
+      v.currentTime = Math.min(duration - 0.05, (duration * (i + 0.5)) / count); // evenly spaced
+      await once(v, ["seeked"], 5000);
+      if (v.videoWidth > 0) frames.push(toJpeg(v, v.videoWidth, v.videoHeight));
+      onProgress(i + 1);
+    }
+    if (!frames.length) throw new Error("Couldn't read frames from that video.");
+    return frames;
+  } finally {
+    v.pause();
+    v.removeAttribute("src");
+    v.load();
+    v.remove();
+    URL.revokeObjectURL(url);
   }
-  URL.revokeObjectURL(url);
-  return frames;
 }
 
 type Props = {
@@ -58,12 +100,15 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
     try {
       const next: string[] = [];
       for (const f of Array.from(files)) {
-        if (f.type.startsWith("video/")) next.push(...(await videoToFrames(f, FRAMES_PER_VIDEO)));
+        if (f.type.startsWith("video/") || /\.(mov|mp4|m4v|webm)$/i.test(f.name)) {
+          setBusy("Reading video…");
+          next.push(...(await videoToFrames(f, FRAMES_PER_VIDEO, (n) => setBusy(`Reading video… ${n}/${FRAMES_PER_VIDEO}`))));
+        }
         else if (f.type.startsWith("image/")) next.push(await imageToJpeg(f));
       }
       setFrames((cur) => [...cur, ...next].slice(0, MAX_FRAMES));
-    } catch {
-      setError("Couldn't read one of those files. Try a JPG/PNG photo or an MP4/MOV video.");
+    } catch (e) {
+      setError(`${e instanceof Error ? e.message : "Couldn't read that file."} Try a shorter clip, or add photos instead.`);
     }
     setBusy(null);
   }
