@@ -106,6 +106,17 @@ function MarkedPhoto({ url, marks, active, onPick }: {
   );
 }
 
+const KIND = {
+  fix: { text: "Fix", cls: "bg-red-500/20 text-red-300" },
+  preference: { text: "Style choice", cls: "bg-sky-500/20 text-sky-300" },
+};
+
+// The full report, teacher-style:
+// 1) how the AI read the cut + score (or ✓/✗ for step checks)
+// 2) photos with arrows, each number explained right under the photo
+// 3) Path to 100: ordered steps with points
+// 4) Left vs right: photos side by side + every difference
+// 5) Details folded away
 export default function Report({ report, photoUrls = [] }: { report: CheckReport; photoUrls?: string[] }) {
   const [active, setActive] = useState<number | null>(null);
   const [details, setDetails] = useState(false);
@@ -119,16 +130,36 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
       byFrame.set(m.flag.frame, [...(byFrame.get(m.flag.frame) ?? []), m]);
     } else unplaced.push(m);
   }
-  const frames = [...byFrame.keys()].sort((a, b) => a - b);
-  const sel = marks.find((m) => m.n === active);
+  // Show the photo with problem 1 first, then 2, ...
+  const frames = [...byFrame.keys()].sort((a, b) => byFrame.get(a)![0].n - byFrame.get(b)![0].n);
 
   const overall = report.overall_score;
   const ring = overall >= 90 ? "bg-green-500 text-black" : overall >= 70 ? "bg-amber-400 text-black" : "bg-red-500 text-white";
+  const lr = report.left_right;
+  const path = report.path_to_100 ?? [];
   const o = report.observed;
 
+  const FlagLine = ({ m }: { m: Mark }) => {
+    const f = m.flag;
+    const k = KIND[f.kind ?? "fix"] ?? KIND.fix;
+    return (
+      <li onClick={() => pick(m.n)} className={`cursor-pointer rounded-xl border p-3 text-sm ${active === m.n ? "border-white" : "border-neutral-800"}`}>
+        <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs font-bold text-black" style={{ background: COLOR[f.severity] ?? COLOR.low }}>{m.n}</span>
+          <span className="font-semibold">{f.what || f.label || ISSUE[f.issue]}</span>
+          <span className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[10px] ${k.cls}`}>{k.text}</span>
+        </div>
+        <p className="mt-1 text-neutral-400">📍 {f.where}</p>
+        <p className="mt-1">✂️ {f.fix}</p>
+        {f.why && <p className="mt-1 text-neutral-400">Why: {f.why}</p>}
+        {f.kind === "preference" && f.preference_note && <p className="mt-1 text-sky-300">Fine to leave if: {f.preference_note}</p>}
+      </li>
+    );
+  };
+
   return (
-    <div className="space-y-4 rounded-2xl border border-neutral-800 p-4">
-      {/* Custom / in-progress checks lead with a straight answer; full grades lead with the score */}
+    <div className="space-y-5 rounded-2xl border border-neutral-800 p-4">
+      {/* 1. Answer / score + how the AI read the cut */}
       {report.answer ? (
         <div className={`rounded-xl p-4 ${report.answer.pass ? "bg-green-600 text-black" : "bg-red-600 text-white"}`}>
           <p className="text-2xl font-bold">{report.answer.pass ? "✓ Good" : "✗ Not yet"}</p>
@@ -140,58 +171,100 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
           <p className="flex-1 text-sm">{report.verdict}</p>
         </div>
       )}
-
-      {/* Photos with arrows */}
-      {frames.length > 0 ? (
-        <div className="space-y-3">
-          {frames.map((f) => <MarkedPhoto key={f} url={photoUrls[f]} marks={byFrame.get(f)!} active={active} onPick={pick} />)}
+      {report.read && (
+        <div className={`rounded-xl p-3 text-sm ${report.matches_description === false ? "bg-amber-950 text-amber-200" : "bg-neutral-900"}`}>
+          <span className="text-neutral-400">How I read this cut: </span>{report.read}
+          {report.matches_description === false && report.mismatch_note && (
+            <p className="mt-1">≠ {report.mismatch_note} <span className="text-neutral-400">If I read it wrong, tap Dispute and tell me.</span></p>
+          )}
         </div>
-      ) : marks.length === 0 ? (
-        <p className="rounded-xl bg-green-950 p-4 text-center font-semibold text-green-300">Clean — nothing to fix ✓</p>
-      ) : null}
-
-      {/* Tapped problem: just its fix */}
-      {sel && (
-        <p className="rounded-xl p-3 text-sm text-black" style={{ background: COLOR[sel.flag.severity] ?? COLOR.low }}>
-          <b>{sel.n}. {sel.flag.label || ISSUE[sel.flag.issue]}</b> — {sel.flag.fix}
-        </p>
       )}
 
-      {/* Problems the AI couldn't place on a photo still get a short line */}
-      {unplaced.map(({ n, flag }) => (
-        <p key={n} className="text-sm"><b>{n}. {flag.label || ISSUE[flag.issue]}</b> <span className="text-neutral-400">— {flag.where}</span></p>
+      {/* 2. Photos with arrows, each number explained right underneath */}
+      {frames.map((f) => (
+        <div key={f} className="space-y-2">
+          <MarkedPhoto url={photoUrls[f]} marks={byFrame.get(f)!} active={active} onPick={pick} />
+          <ul className="space-y-2">{byFrame.get(f)!.map((m) => <FlagLine key={m.n} m={m} />)}</ul>
+        </div>
       ))}
+      {unplaced.length > 0 && <ul className="space-y-2">{unplaced.map((m) => <FlagLine key={m.n} m={m} />)}</ul>}
+      {marks.length === 0 && !report.answer && (
+        <p className="rounded-xl bg-green-950 p-4 text-center font-semibold text-green-300">Clean: nothing to fix ✓</p>
+      )}
 
-      <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200"><b>Fix first:</b> {report.next_step}</p>
+      {/* 3. Path to 100 */}
+      {path.length > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Path to 100</h3>
+          <ol className="space-y-2">
+            {path.map((p, i) => (
+              <li key={i} className="flex gap-3 rounded-xl bg-neutral-900 p-3 text-sm">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400 font-bold text-black">{i + 1}</span>
+                <div className="flex-1">
+                  <p className="font-semibold">{p.step} <span className="font-normal text-green-400">+{p.points}</span>
+                    {p.kind === "preference" && <span className="ml-2 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">Style choice</span>}</p>
+                  <p className="text-neutral-400">📍 {p.where}</p>
+                  <p>✂️ {p.how}</p>
+                  {p.kind === "preference" && p.preference_note && <p className="text-sky-300">Fine to skip if: {p.preference_note}</p>}
+                </div>
+              </li>
+            ))}
+          </ol>
+          <p className="text-xs text-neutral-500">Do these and it&apos;s a {Math.min(100, overall + path.reduce((a, p) => a + (Number(p.points) || 0), 0))}.</p>
+        </section>
+      )}
 
-      <button onClick={() => setDetails(!details)} className="text-sm text-neutral-400">
-        {details ? "Hide details ▲" : "Details ▼"}
-      </button>
-
-      {details && (
-        <div className="space-y-4">
-          {o && (
-            <div className="rounded-xl bg-neutral-900 p-3 text-sm">
-              <p className="text-neutral-500">What the AI sees</p>
-              <p>{[o.height, o.compression, o.cut_type].filter(Boolean).join(" · ")}{o.finish ? ` · ${o.finish} bottom` : ""}{o.neckline ? ` · ${o.neckline} neckline` : ""}</p>
-              <p className={o.matches_target ? "text-green-400" : "text-amber-300"}>
-                {o.matches_target ? "✓ Matches the target" : "≠ Different from the target"}{o.notes ? ` — ${o.notes}` : ""}
-              </p>
+      {/* 4. Left vs right */}
+      {lr && (lr.rows?.length ?? 0) > 0 && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Left vs right</h3>
+          {lr.left_frame != null && lr.right_frame != null && photoUrls[lr.left_frame] && photoUrls[lr.right_frame] && (
+            <div className="grid grid-cols-2 gap-2">
+              {[["Client's left", lr.left_frame], ["Client's right", lr.right_frame]].map(([label, f]) => (
+                <figure key={label as string}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={photoUrls[f as number]} alt={label as string} className="aspect-[3/4] w-full rounded-lg object-cover" />
+                  <figcaption className="mt-1 text-center text-xs text-neutral-400">{label}</figcaption>
+                </figure>
+              ))}
             </div>
           )}
-          {report.categories?.map((c) => (
-            <div key={c.key}>
-              <div className="flex justify-between text-sm"><span>{c.name}</span><span className="text-neutral-400">{c.score}/10</span></div>
-              <div className="mt-1 h-2 rounded-full bg-neutral-800">
-                <div className={`h-2 rounded-full ${scoreColor(c.score)}`} style={{ width: `${Math.max(4, c.score * 10)}%` }} />
-              </div>
-              <p className="mt-1 text-xs text-neutral-400">{c.notes}</p>
+          {!lr.comparable && <p className="text-xs text-amber-300">These two photos are at different angles, so this comparison is rough. Same distance and angle on both sides gives a fair check.</p>}
+          <div className="overflow-hidden rounded-xl border border-neutral-800 text-sm">
+            <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 bg-neutral-900 p-2 text-xs text-neutral-400">
+              <span></span><span>Left</span><span>Right</span><span></span>
             </div>
-          ))}
-          {marks.map(({ n, flag }) => (
-            <div key={n} className="text-sm">
-              <b>{n}. {ISSUE[flag.issue] ?? flag.issue}</b> · {flag.where}
-              <p className="text-neutral-400">Fix: {flag.fix}</p>
+            {lr.rows.map((r, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 border-t border-neutral-800 p-2">
+                <span className="font-medium">{r.aspect}</span><span>{r.left}</span><span>{r.right}</span>
+                <span className={r.match ? "text-green-400" : "text-red-400"}>{r.match ? "✓" : "≠"}</span>
+              </div>
+            ))}
+          </div>
+          {lr.summary && <p className="text-sm text-neutral-300">{lr.summary}</p>}
+        </section>
+      )}
+
+      <p className="rounded-xl bg-amber-400/10 p-3 text-sm text-amber-200"><b>Start here:</b> {report.next_step}</p>
+
+      {/* 5. Details */}
+      <button onClick={() => setDetails(!details)} className="text-sm text-neutral-400">
+        {details ? "Hide scores by category ▲" : "Scores by category ▼"}
+      </button>
+      {details && (
+        <div className="space-y-3">
+          {!report.read && o && (
+            <p className="rounded-xl bg-neutral-900 p-3 text-sm">{[o.height, o.compression, o.cut_type].filter(Boolean).join(" · ")} — {o.notes}</p>
+          )}
+          {report.categories?.map((c) => (
+            <div key={c.key + c.name}>
+              <div className="flex justify-between text-sm"><span>{c.name}</span><span className="text-neutral-400">{c.score == null ? "n/a" : `${c.score}/10`}</span></div>
+              {c.score != null && (
+                <div className="mt-1 h-2 rounded-full bg-neutral-800">
+                  <div className={`h-2 rounded-full ${scoreColor(c.score)}`} style={{ width: `${Math.max(4, c.score * 10)}%` }} />
+                </div>
+              )}
+              <p className="mt-1 text-xs text-neutral-400">{c.notes}</p>
             </div>
           ))}
           <p className="text-xs text-neutral-500">

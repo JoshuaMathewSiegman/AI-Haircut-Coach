@@ -3,18 +3,17 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { FOCUS, CUT_TYPES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, STEPS, type FocusKey } from "@/lib/spec";
+import { FOCUS, STYLES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, LINEUPS, BEARDS, STEPS, type FocusKey, type Opt } from "@/lib/spec";
 
-type Opt = { key: string; name: string; def?: string };
-
-function Row({ label, opts, value, set }: { label: string; opts: Opt[]; value: string | null; set: (v: string) => void }) {
+// Optional choice row: nothing pre-selected; tap again to unselect.
+function Row({ label, opts, value, set }: { label: string; opts: Opt[]; value: string | null; set: (v: string | null) => void }) {
   const pill = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm ${on ? "bg-amber-400 text-black" : "border border-neutral-700"}`;
   return (
     <div className="space-y-1">
       <p className="text-xs text-neutral-500">{label}</p>
       <div className="flex flex-wrap gap-2">
         {opts.map((o) => (
-          <button key={o.key} title={o.def} className={pill(value === o.key)} onClick={() => set(o.key)}>{o.name}</button>
+          <button key={o.key} title={o.def} className={pill(value === o.key)} onClick={() => set(value === o.key ? null : o.key)}>{o.name}</button>
         ))}
       </div>
     </div>
@@ -42,16 +41,18 @@ export default function NewCheck() {
   const [focus, setFocus] = useState<FocusKey>("back");
   const [step, setStep] = useState<string>("skin_line");
   const [question, setQuestion] = useState("");
-  const [cutType, setCutType] = useState("taper");
-  const [height, setHeight] = useState<string | null>("low");
-  const [compression, setCompression] = useState<string | null>("standard");
-  const [finish, setFinish] = useState<string | null>("skin");
-  const [neckline, setNeckline] = useState("box_up");
+  const [cutType, setCutType] = useState<string | null>(null);
+  const [height, setHeight] = useState<string | null>(null);
+  const [compression, setCompression] = useState<string | null>(null);
+  const [finish, setFinish] = useState<string | null>(null);
+  const [neckline, setNeckline] = useState<string | null>(null);
+  const [lineup, setLineup] = useState<string | null>(null);
+  const [beard, setBeard] = useState<string | null>(null);
   const [method, setMethod] = useState<"live" | "upload">("upload");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
-  const isClipper = cutType === "taper" || cutType === "fade";
+  const isClipper = cutType !== "scissor";
   const customOk = focus !== "custom" || step !== "other" || question.trim().length >= 5;
   const canStart = customOk && (audience === "self" || ((clientId || clientName.trim()) && consent));
 
@@ -77,7 +78,7 @@ export default function NewCheck() {
       user_id: user.id, audience, method, focus, cut_type: cutType,
       step: focus === "custom" ? step : null, question: focus === "custom" ? question.trim() || null : null,
       height: isClipper ? height : null, compression: isClipper ? compression : null, finish: isClipper ? finish : null,
-      neckline, target_style: cutType,
+      neckline, lineup_style: lineup, beard, target_style: cutType,
       client_id: cid, client_name: cname,
       client_consent: audience === "barber" ? consent : false,
       notes: notes || null, status: "checking",
@@ -153,22 +154,22 @@ export default function NewCheck() {
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm text-neutral-400">3 · What is the cut supposed to be?{focus === "custom" ? " (the finished look, for context)" : ""}</h2>
-        <Row label="Type" opts={CUT_TYPES} value={cutType} set={setCutType} />
+        <h2 className="text-sm text-neutral-400">3 · Describe the cut{focus === "custom" ? " (the finished look, for context)" : ""}</h2>
+        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} maxLength={500}
+          placeholder="In your own words, e.g. Mid drop fade, #0.5 at the bottom, stretched, textured crop on top, beard faded into the sideburn. Client likes it a bit heavier in the back."
+          className="w-full rounded-xl border border-amber-400/50 bg-neutral-950 p-3" />
+        <p className="text-xs text-neutral-500">Your words are what the AI grades against. The buttons below are optional extra detail; tap again to unselect.</p>
+        <Row label="Style" opts={STYLES} value={cutType} set={setCutType} />
         {isClipper && (
           <>
             <Row label="Height" opts={HEIGHTS} value={height} set={setHeight} />
-            <Row label="Compression" opts={COMPRESSIONS} value={compression} set={setCompression} />
             <Row label="Bottom" opts={FINISHES} value={finish} set={setFinish} />
+            <Row label="Transition" opts={COMPRESSIONS} value={compression} set={setCompression} />
           </>
         )}
         <Row label="Back neckline" opts={NECKLINES} value={neckline} set={setNeckline} />
-        <label className="block space-y-1">
-          <span className="text-xs text-neutral-500">Notes (optional)</span>
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-            placeholder="e.g. #0.5 to #2, keep it stretched, client has a cowlick at the crown"
-            className="w-full rounded-xl border border-neutral-800 bg-neutral-950 p-3" />
-        </label>
+        <Row label="Line-up" opts={LINEUPS} value={lineup} set={setLineup} />
+        <Row label="Beard" opts={BEARDS} value={beard} set={setBeard} />
       </section>
 
       <section className="space-y-2">

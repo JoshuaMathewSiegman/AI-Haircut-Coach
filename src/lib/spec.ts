@@ -2,7 +2,7 @@
 // Everything the AI grades against lives here, in plain barber language,
 // so Josh can tune the standard without touching the AI code.
 
-export type FocusKey = "back" | "sides" | "fade_all" | "lineup" | "top" | "whole" | "custom";
+export type FocusKey = "back" | "sides" | "fade_all" | "lineup" | "top" | "beard" | "whole" | "custom";
 
 export const CATEGORIES: Record<string, { name: string; standard: string }> = {
   blend: { name: "Blend", standard: "Smooth gradient with no visible lines or shelves where one guard length meets the next." },
@@ -14,6 +14,8 @@ export const CATEGORIES: Record<string, { name: string; standard: string }> = {
   symmetry: { name: "Left vs right", standard: "Both sides match in height, length and shape." },
   lineup: { name: "Line-up", standard: "Crisp, symmetrical edges at the forehead, temples and around the ears; corners match; not pushed back too far." },
   scissor: { name: "Scissor work", standard: "Even length on top, no steps, holes or choppy weight lines; clean weight line." },
+  beard_blend: { name: "Sideburn-to-beard blend", standard: "The haircut's fade flows into the beard with no gap, step or hard line; same blend height on both sides." },
+  beard_lines: { name: "Beard lines", standard: "Cheek lines and neck line are clean, natural for the face, and mirror each other; neck line sits about a finger or two above the Adam's apple unless asked otherwise." },
   connection: { name: "Top-to-sides connection", standard: "The top connects to the sides without a hard shelf unless a disconnect is the intended style." },
 };
 
@@ -61,6 +63,14 @@ export const FOCUS: Record<FocusKey, {
     barberPass: ["Top from above", "Front", "Their left side", "Their right side", "Crown"],
     uploadHint: "From above, front, both sides and the crown.",
   },
+  beard: {
+    label: "Beard & blend", desc: "Sideburn-to-beard fade, cheek and neck lines",
+    categories: ["beard_blend", "beard_lines", "symmetry"],
+    zones: "the sideburns, beard, cheek lines and neck line",
+    selfPass: ["Face the camera", "Left side to the camera", "Hold still", "Right side to the camera", "Hold still", "Chin up a little"],
+    barberPass: ["Front", "Their left side", "Their right side", "Chin up, neck line", "Left cheek line close", "Right cheek line close"],
+    uploadHint: "Front, both sides (same distance), and chin up for the neck line.",
+  },
   custom: {
     label: "Custom / in progress", desc: "Check one step or ask your own question",
     categories: [],
@@ -71,7 +81,7 @@ export const FOCUS: Record<FocusKey, {
   },
   whole: {
     label: "Whole haircut", desc: "Everything",
-    categories: ["blend", "dark_spots", "height", "compression", "neckline", "lineup", "scissor", "symmetry"],
+    categories: ["blend", "dark_spots", "height", "compression", "neckline", "lineup", "scissor", "symmetry", "beard_blend", "beard_lines"],
     zones: "the entire head",
     selfPass: ["Face the camera", "Turn slowly to your left", "Left side to the camera", "Back of your head to the camera", "Keep turning", "Right side to the camera", "Tilt your head down", "Face the camera again"],
     barberPass: ["Front", "Their left side", "Back left corner", "Straight back", "Nape, head tilted down", "Back right corner", "Their right side", "Top from above"],
@@ -96,39 +106,87 @@ export const STEPS: { key: string; name: string; standard: string; uses: FocusKe
 ];
 export const getStep = (k: string | null) => STEPS.find((x) => x.key === k);
 
-export const CUT_TYPES = [
-  { key: "taper", name: "Taper", def: "Short only at the sideburns and nape (the edges); the rest of the sides keep length." },
-  { key: "fade", name: "Fade", def: "Gradient wraps all the way around the head." },
-  { key: "scissor", name: "Scissor cut", def: "Mostly scissor work, no clipper fade." },
-  { key: "other", name: "Other", def: "See notes." },
+// Optional buttons that describe the cut. Nothing is pre-selected; the user's
+// own description always wins. "def" is what the AI is told each option means.
+export type Opt = { key: string; name: string; def: string };
+
+export const STYLES: Opt[] = [
+  { key: "taper", name: "Taper", def: "short only at the sideburns and nape; the rest of the sides keep length" },
+  { key: "low_fade", name: "Low fade", def: "fade wraps around the head starting just above the ear" },
+  { key: "mid_fade", name: "Mid fade", def: "fade starts around the temple line" },
+  { key: "high_fade", name: "High fade", def: "fade starts at the top corner of the head (parietal ridge)" },
+  { key: "drop_fade", name: "Drop fade", def: "fade line drops lower behind the ear toward the nape in a curve" },
+  { key: "burst_fade", name: "Burst fade", def: "semicircle fade around the ear only; back left longer" },
+  { key: "skin_fade", name: "Skin / bald fade", def: "bottom taken to skin, then a smooth progression" },
+  { key: "mullet", name: "Mullet", def: "short sides, length intentionally left long in the back; heavy back is the style, not a mistake" },
+  { key: "scissor", name: "Scissor cut", def: "mostly scissor work; no clipper fade, so no skin band" },
+  { key: "crew", name: "Crew / Ivy League", def: "short tapered sides and back, slightly longer top" },
+  { key: "buzz", name: "Buzz", def: "one even clipper length all over (maybe tapered edges)" },
+  { key: "flat_top", name: "Flat top", def: "top cut flat and level, short sides" },
+  { key: "shape_up", name: "Shape-up / afro", def: "natural texture kept, edges and shape cleaned up" },
 ];
-export const HEIGHTS = [
+export const HEIGHTS: Opt[] = [
   { key: "low", name: "Low", def: "starts just above the ear / low on the nape" },
   { key: "mid", name: "Mid", def: "starts around the temple line" },
-  { key: "high", name: "High", def: "starts at the parietal ridge (top corner of the head)" },
+  { key: "high", name: "High", def: "starts at the parietal ridge" },
 ];
-export const COMPRESSIONS = [
+export const FINISHES: Opt[] = [
+  { key: "skin", name: "Skin", def: "bottom taken to skin" },
+  { key: "shadow", name: "Shadow #0–0.5", def: "bottom at #0 to #0.5, a shadow of hair" },
+  { key: "one", name: "#1", def: "bottom at a #1 guard" },
+  { key: "longer", name: "#1.5+", def: "bottom at #1.5 or longer" },
+];
+export const COMPRESSIONS: Opt[] = [
   { key: "compressed", name: "Compressed", def: "short, tight transition over a small area" },
   { key: "standard", name: "Standard", def: "medium transition" },
   { key: "stretched", name: "Stretched", def: "long, gradual transition over a large area" },
 ];
-export const FINISHES = [
-  { key: "skin", name: "Skin / bald", def: "bottom taken to skin" },
-  { key: "shadow", name: "Shadow", def: "bottom at #0–#0.5, still a shadow of hair" },
-  { key: "guard", name: "Guard", def: "bottom at #1 or longer" },
-];
-export const NECKLINES = [
+export const NECKLINES: Opt[] = [
   { key: "box_up", name: "Box-up", def: "squared, straight and level with sharp matching corners" },
   { key: "taper", name: "Tapered", def: "fades out to skin with no hard line" },
   { key: "rounded", name: "Rounded", def: "smooth symmetrical curve" },
   { key: "natural", name: "Natural", def: "left natural / not shaped" },
+  { key: "long", name: "Left long", def: "back intentionally left long (e.g. mullet); no neckline to judge" },
+];
+export const LINEUPS: Opt[] = [
+  { key: "sharp", name: "Sharp line-up", def: "crisp, defined edges at the forehead and temples" },
+  { key: "natural", name: "Natural edges", def: "cleaned but soft, natural hairline" },
+  { key: "none", name: "No line-up", def: "front not lined up; do not judge the line-up" },
+];
+export const BEARDS: Opt[] = [
+  { key: "none", name: "No beard", def: "no beard" },
+  { key: "faded", name: "Faded into sideburn", def: "haircut fade continues smoothly into the beard" },
+  { key: "shaped", name: "Shaped beard", def: "beard with defined cheek and neck lines" },
+  { key: "full", name: "Full beard", def: "full beard, lightly cleaned" },
+];
+// Kept so older saved checks still display.
+export const CUT_TYPES: Opt[] = [
+  { key: "fade", name: "Fade", def: "gradient wraps all the way around the head" }, ...STYLES,
+  { key: "other", name: "Other", def: "see notes" },
 ];
 
 export type Target = {
-  focus: FocusKey; cut_type: string; height: string | null; compression: string | null;
-  finish: string | null; neckline: string; notes: string | null;
+  focus: FocusKey; cut_type: string | null; height: string | null; compression: string | null;
+  finish: string | null; neckline: string | null; notes: string | null;
+  lineup_style?: string | null; beard?: string | null;
   step?: string | null; question?: string | null;
 };
+
+// Which categories to grade: start from the chosen area, then drop what the
+// cut doesn't have (scissor cuts have no skin band; no beard, no beard grades...).
+export function categoriesFor(t: Target): string[] {
+  let cats = [...FOCUS[t.focus].categories];
+  if (t.cut_type === "scissor") {
+    cats = cats.filter((c) => !["blend", "dark_spots", "compression", "bottom", "height"].includes(c));
+    if (!cats.includes("scissor")) cats.unshift("scissor");
+    if (!cats.includes("connection")) cats.push("connection");
+  }
+  if (t.cut_type === "buzz") cats = cats.filter((c) => !["compression", "scissor", "connection"].includes(c));
+  if (t.neckline === "long" || t.cut_type === "mullet") cats = cats.filter((c) => c !== "neckline");
+  if (t.lineup_style === "none") cats = cats.filter((c) => c !== "lineup");
+  if (t.focus !== "beard" && (!t.beard || t.beard === "none")) cats = cats.filter((c) => !c.startsWith("beard"));
+  return cats.length ? cats : ["symmetry"];
+}
 
 // Which angles to ask for / suggest: a custom check borrows them from its step.
 export function anglesFor(focus: FocusKey, step?: string | null): FocusKey {
@@ -136,21 +194,21 @@ export function anglesFor(focus: FocusKey, step?: string | null): FocusKey {
   return getStep(step ?? null)?.uses ?? "custom";
 }
 
-const find = (list: { key: string; name: string; def: string }[], k: string | null) => list.find((x) => x.key === k);
+const find = (list: Opt[], k: string | null | undefined) => list.find((x) => x.key === k);
 
-// A plain-language description of the target cut for the AI.
+// A plain-language description of the target cut for the AI. The user's own words come first and win.
 export function describeTarget(t: Target) {
-  const parts = [
-    find(CUT_TYPES, t.cut_type),
-    find(HEIGHTS, t.height),
-    find(COMPRESSIONS, t.compression),
-    find(FINISHES, t.finish),
-  ].filter(Boolean).map((x) => `${x!.name} (${x!.def})`);
-  const neck = find(NECKLINES, t.neckline);
-  return `${parts.join(", ")}. Neckline: ${neck ? `${neck.name} (${neck.def})` : "n/a"}.${t.notes ? ` Notes from the user: ${t.notes}` : ""}`;
+  const picks = [
+    ["Style", find(CUT_TYPES, t.cut_type)], ["Height", find(HEIGHTS, t.height)],
+    ["Bottom", find(FINISHES, t.finish)], ["Transition", find(COMPRESSIONS, t.compression)],
+    ["Neckline", find(NECKLINES, t.neckline)], ["Line-up", find(LINEUPS, t.lineup_style)], ["Beard", find(BEARDS, t.beard)],
+  ].filter(([, o]) => o).map(([label, o]) => `${label}: ${(o as Opt).name} (${(o as Opt).def})`);
+  const own = t.notes?.trim() ? `The user's own description (this is the source of truth; if a button below conflicts with it, follow these words): "${t.notes.trim()}"\n` : "";
+  return `${own}${picks.length ? `Buttons chosen: ${picks.join("; ")}.` : "No buttons chosen: infer the intended style from the photos and the description, and say what you inferred."}`;
 }
 
 export function targetLabel(t: Partial<Target>) {
-  return [find(HEIGHTS, t.height ?? null)?.name, find(COMPRESSIONS, t.compression ?? null)?.name?.toLowerCase(),
-    find(CUT_TYPES, t.cut_type ?? null)?.name?.toLowerCase()].filter(Boolean).join(" ");
+  const style = find(CUT_TYPES, t.cut_type ?? null)?.name;
+  return [find(HEIGHTS, t.height ?? null)?.name, find(COMPRESSIONS, t.compression ?? null)?.name?.toLowerCase(), style?.toLowerCase()]
+    .filter(Boolean).join(" ") || (t.notes ? t.notes.slice(0, 40) : "");
 }

@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     focus: (session.focus in FOCUS ? session.focus : "whole") as FocusKey, cut_type: session.cut_type,
     height: session.height, compression: session.compression, finish: session.finish,
     neckline: session.neckline, notes: session.notes,
-    step: session.step, question: session.question,
+    step: session.step, question: session.question, lineup_style: session.lineup_style, beard: session.beard,
   };
   const { urls, loaded } = await loadFrames(supabase, original.frame_paths ?? []);
   if (!urls.length) return NextResponse.json({ error: "Photos for this grade are no longer available." }, { status: 400 });

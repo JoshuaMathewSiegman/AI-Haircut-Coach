@@ -1,6 +1,6 @@
 import "server-only";
 import OpenAI from "openai";
-import { CATEGORIES, FOCUS, describeTarget, getStep, type Target } from "./spec";
+import { CATEGORIES, FOCUS, categoriesFor, describeTarget, getStep, type Target } from "./spec";
 
 // Created on first use (not at build time), reading OPENAI_API_KEY from the environment.
 let client: OpenAI | null = null;
@@ -9,33 +9,47 @@ const MODEL = process.env.OPENAI_MODEL || "gpt-5.5";
 
 export type Flag = {
   zone: string;
-  issue: "dark_spot" | "line_in_fade" | "long_hair" | "uneven_height" | "neckline" | "lineup" | "scissor_work" | "asymmetry" | "other";
+  issue: "dark_spot" | "line_in_fade" | "long_hair" | "uneven_height" | "neckline" | "lineup" | "scissor_work" | "asymmetry" | "beard" | "other";
   severity: "low" | "medium" | "high";
-  where: string; // plain-language location, e.g. "back left, just above the occipital bone"
-  fix: string;
-  label?: string; // 2-4 word tag drawn on the photo, e.g. "Dark spot — blend up"
-  frame?: number; // which photo shows it best
+  kind?: "fix" | "preference"; // fix = technical mistake; preference = could be a style choice
+  label?: string;              // 2-5 words drawn on the photo
+  what?: string;               // what is wrong, one plain sentence
+  where: string;               // easy landmarks: "back left, just above the bump on the back of the head"
+  fix: string;                 // tool + guard + motion
+  why?: string;                // why it matters (what people will see)
+  preference_note?: string;    // for kind=preference: when it would be fine to leave it
+  frame?: number;              // which photo shows it best
   box?: [number, number, number, number]; // x, y, width, height as fractions (0-1) of that photo
 };
 
-export type CategoryScore = { key: string; name: string; score: number; notes: string }; // score 0-10
+export type CategoryScore = { key: string; name: string; score: number | null; notes: string }; // 0-10, null = n/a
+
+export type PathStep = { step: string; where: string; how: string; points: number; kind: "fix" | "preference"; preference_note?: string };
+
+export type LeftRight = {
+  left_frame: number | null;  // photo that best shows the client's LEFT side
+  right_frame: number | null; // photo that best shows the client's RIGHT side
+  rows: { aspect: string; left: string; right: string; match: boolean }[];
+  summary: string;
+  comparable: boolean;        // false if the two views are too different to compare fairly
+};
 
 export type CheckReport = {
-  answer?: { pass: boolean; headline: string }; // custom / in-progress checks: a straight yes-or-no answer
-  frame_paths?: string[]; // storage paths of the photos the AI saw, in Frame order (added by the server)
+  read?: string;                          // "I read this as a mid drop fade into a mullet, #0.5 bottom"
+  matches_description?: boolean;
+  mismatch_note?: string;
+  answer?: { pass: boolean; headline: string }; // custom / in-progress checks
+  path_to_100?: PathStep[];
+  left_right?: LeftRight | null;
+  frame_paths?: string[];  // storage paths of the photos the AI saw, in Frame order (added by the server)
   dispute?: string;        // set on a re-grade: the barber's explanation
   disputed_from?: string;  // id of the grade that was disputed
   original_score?: number; // score before the dispute
-  overall_score: number; // 0-100
+  overall_score: number;   // 0-100
   verdict: string;
-  observed: {               // what the AI thinks it is looking at
-    cut_type: string;
-    height: string;
-    compression: string;
-    finish: string;
-    neckline: string;
-    matches_target: boolean;
-    notes: string;
+  observed?: {             // older reports
+    cut_type: string; height: string; compression: string; finish: string; neckline: string;
+    matches_target: boolean; notes: string;
   };
   categories: CategoryScore[];
   flags: Flag[];
@@ -48,20 +62,34 @@ export type GuideReply =
   | { status: "need_more"; reason: string; requests: { instruction: string; zone: string }[] }
   | { status: "done"; report: CheckReport };
 
-const SYSTEM = `You are a master barber grading a haircut from photos, using the shop standard below.
-Photos come from a phone: either a person filming their own head (selfie camera, frames are mirrored)
-or a barber photographing a client. Judge hair as it appears dry.
+const SYSTEM = `You are a master barber and a patient TEACHER. Someone shows you photos of a haircut
+(their own, or a client's) and wants to learn exactly how to make it perfect.
 
-How to grade:
-- Only grade the areas and categories you are asked to. Ignore everything else.
-- Grade against the TARGET cut, not your own taste. A stretched taper is not "wrong" for being long.
-- Distinguish real problems from lighting: a shadow cast by the head shape or a lamp is not a dark spot.
-  A dark spot is a patch where the hair is visibly LONGER than the gradient around it.
-- Always say WHERE in plain words ("back left, 2 cm above the occipital bone").
-- For every flag, name the frame that shows it best and give a tight box around the exact problem area
-  in that frame (x, y, width, height as fractions of the image, origin top-left). Keep boxes small and precise.
-- Never guess about areas you cannot see clearly: list them in not_visible and lower confidence.
-- Scores: 10 = shop-quality, 8 = good with tiny touch-ups, 6 = noticeable issues, 4 or less = needs real work.
+Your job, in order:
+1. Understand what they were going for. Their own description is the source of truth; buttons only add
+   detail and are ignored where they conflict with the description. Say in one sentence how you read the cut.
+2. Judge it against THAT goal, not your own taste. A heavy back on a mullet, a soft natural neckline,
+   a stretched or bulky fade can all be intentional.
+3. Teach: give the exact steps that would make it a 100, in order, each with where, how (tool, guard,
+   motion) and roughly how many points it adds.
+
+How to judge:
+- Only flag what a skilled barber would actually go back and fix. ZERO flags is a valid, good answer.
+- Separate TECHNICAL mistakes (dark spots, lines/shelves in a blend, crooked or uneven edges, missed
+  patches) from STYLE CHOICES (more or less weight, more compressed or stretched, higher or lower).
+  Mark style choices kind="preference" and say plainly when leaving it would be fine.
+- Lighting is not a mistake: a shadow from head shape or a lamp is not a dark spot. A dark spot is a
+  patch that is visibly LONGER than the gradient around it.
+- Left vs right: compare carefully and note EVERY difference (fade height, bottom length, sideburn length,
+  temple corner, line-up corner, beard line). Only claim a difference when the two views are taken at a
+  similar angle and distance; otherwise say you can't compare them fairly.
+- Plain words, not shop shorthand. Locations by easy landmarks: top of the ear, the bump on the back of
+  the head (occipital bone), the temple, the hairline, the sideburn, the corner behind the ear.
+  "Left" and "right" always mean the CLIENT's left and right.
+- Selfie photos are mirrored. Account for that when saying left or right.
+- Scores: 95-100 flawless; 85-94 client-ready with tiny touch-ups; 70-84 noticeable fixes needed;
+  under 70 clear problems. Category scores 0-10; use null when a category does not apply.
+- Never guess about areas you cannot see: list them in not_visible and lower confidence.
 Always reply with a single json object and nothing else.`;
 
 // Each photo is preceded by its label ("Frame 0", "Frame 1", ...) so the AI can
@@ -77,37 +105,51 @@ function parse<T>(text: string): T {
   return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)) as T;
 }
 
+const FLAG_SHAPE = `{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|beard|other",
+   "severity": "low|medium|high", "kind": "fix|preference",
+   "label": string,            // 2-5 words drawn on the photo, problem + fix, e.g. "Dark spot: blend with #1.5"
+   "what": string,             // what is wrong, one plain sentence
+   "where": string,            // easy landmarks, client's left/right
+   "fix": string,              // exact fix: tool, guard number, motion
+   "why": string,              // what people will notice if it's left
+   "preference_note": string,  // only for kind=preference: when it's fine to leave it; else ""
+   "frame": number,            // the Frame number that shows it best
+   "box": [x, y, width, height]}  // tight box around it in that frame, fractions 0-1 from the top-left`;
+
+function shape(extra = "") {
+  return `{
+ "read": string,                 // one sentence: how you read this cut (style, height, bottom, transition, neckline, beard)
+ "matches_description": boolean, // does the cut look like what they described / chose?
+ "mismatch_note": string,        // if not, what's different, in one sentence; else ""
+ ${extra}"overall_score": number,  // 0-100 against their goal, for the judged area only
+ "verdict": string,              // one or two honest, encouraging sentences
+ "path_to_100": [{"step": string, "where": string, "how": string, "points": number,
+                  "kind": "fix|preference", "preference_note": string}],   // ordered, most points first; empty if it's a 100
+ "left_right": {"left_frame": number|null, "right_frame": number|null, "comparable": boolean, "summary": string,
+                "rows": [{"aspect": string, "left": string, "right": string, "match": boolean}]} | null,  // null if sides aren't in the judged area
+ "categories": [{"key": string, "name": string, "score": number|null, "notes": string}],
+ "flags": [${FLAG_SHAPE}],       // most important first; empty if clean
+ "next_step": string,            // the single first thing to do now
+ "confidence": number,           // 0-1
+ "not_visible": [string]
+}`;
+}
+
 function brief(t: Target) {
   if (t.focus === "custom") return customBrief(t);
   const focus = FOCUS[t.focus];
-  const cats = focus.categories
+  const cats = categoriesFor(t)
     .map((k) => `- ${k} ("${CATEGORIES[k].name}"): ${CATEGORIES[k].standard}`)
     .join("\n");
   return {
     focus,
     text: `WHAT TO JUDGE: ${focus.label} — only ${focus.zones}.
-TARGET CUT: ${describeTarget(t)}
+WHAT THEY WERE GOING FOR:
+${describeTarget(t)}
 
-Grade ONLY these categories, in this order:
+Grade these categories (score null if one doesn't apply to this cut):
 ${cats}`,
-    shape: `{
- "overall_score": number,     // 0-100 for the judged area only
- "verdict": string,           // one honest sentence, barber to barber
- "observed": {                // what you actually see, in barber terms
-   "cut_type": string, "height": string, "compression": string, "finish": string, "neckline": string,
-   "matches_target": boolean, "notes": string   // e.g. "reads as a mid taper, more stretched than asked"
- },
- "categories": [{"key": string, "name": string, "score": number, "notes": string}],  // exactly the keys above
- "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
-            "severity": "low|medium|high", "where": string, "fix": string,
-            "label": string,                       // 2-4 words drawn on the photo, problem + quick fix, e.g. "Dark spot, blend up"
-            "frame": number,                       // the Frame number that shows this problem best
-            "box": [x, y, width, height]}],        // tight box around the problem in that frame, fractions 0-1 from the top-left corner
-                                                   // most important first; empty if clean
- "next_step": string,         // the single most important fix right now
- "confidence": number,        // 0-1
- "not_visible": [string]
-}`,
+    shape: shape(),
   };
 }
 
@@ -115,34 +157,22 @@ ${cats}`,
 function customBrief(t: Target) {
   const step = getStep(t.step ?? null);
   const stepText = step && step.key !== "other"
-    ? `The haircut is UNFINISHED. The barber is at this step: ${step.name}.
+    ? `The haircut is UNFINISHED. They are at this step: ${step.name}.
 What this step should look like when done right: ${step.standard}`
     : "The haircut may be unfinished.";
   const q = t.question?.trim() || (step && step.key !== "other" ? `Is the ${step.name.toLowerCase()} done correctly?` : "Is it done correctly?");
   return {
     focus: FOCUS.custom,
-    text: `WHAT TO JUDGE: only the user's question below. ${stepText}
-Final target (for context only): ${describeTarget(t)}
+    text: `WHAT TO JUDGE: only the question below. ${stepText}
+The finished goal, for context only:
+${describeTarget(t)}
 THE QUESTION: "${q}"
 
-Judge ONLY what the question / step is about. Anything that belongs to later steps is expected to be unfinished:
-do not flag it and do not lower the score for it. Be direct: a barber wants a yes or no and where to fix.`,
-    shape: `{
- "answer": {"pass": boolean, "headline": string},   // pass = yes, done right. headline: one short sentence, e.g. "Skin line sits 1 cm higher on the left"
- "overall_score": number,     // 0-100 for this step only
- "verdict": string,           // one or two sentences with the key detail
- "observed": {"cut_type": string, "height": string, "compression": string, "finish": string, "neckline": string,
-              "matches_target": boolean, "notes": string},  // use "n/a" where not relevant
- "categories": [{"key": "step", "name": string, "score": number, "notes": string}],   // 1-3 items about this question only
- "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
-            "severity": "low|medium|high", "where": string, "fix": string,
-            "label": string,                       // 2-4 words drawn on the photo, e.g. "Higher on this side"
-            "frame": number,                       // the Frame number that shows it best
-            "box": [x, y, width, height]}],        // tight box, fractions 0-1 from the top-left; empty list if it passes
- "next_step": string,         // what to do now
- "confidence": number,
- "not_visible": [string]
-}`,
+Judge ONLY what the question / step is about. Anything that belongs to later steps is expected to be
+unfinished: do not flag it and do not lower the score for it. Answer yes or no first, then teach.
+Use categories with key "step" (1-3 items about this question only).`,
+    shape: shape(`"answer": {"pass": boolean, "headline": string},  // pass = yes, done right. headline: one sentence, e.g. "Skin line sits a finger-width higher on the left"
+ `),
   };
 }
 
@@ -165,23 +195,23 @@ export async function guidedCheck(frames: string[], t: Target, round: number, ma
 
 This is round ${round} of a guided scan; frames are in capture order.
 ${canAsk
-    ? `First decide: can you confidently grade every category above from these frames?
-If part of ${b.focus.zones} is missing, blurry, too dark, or hair is lying flat over a possible problem,
-ask for up to 3 specific new angles inside that area only. Instructions must be short and easy to
-say out loud, e.g. "Tilt your head down so I can see the nape", "Turn so your back left corner faces the camera".
+    ? `First decide: can you confidently judge everything above from these frames, including a fair left-vs-right
+comparison? If part of ${b.focus.zones} is missing, blurry, too dark, or hair is lying flat over a possible problem,
+ask for up to 3 specific new angles inside that area only. Instructions must be short and easy to say out loud,
+e.g. "Tilt your head down so I can see the nape", "Turn so your left side faces the camera, same distance as before".
 Reply json: {"status": "need_more", "reason": string, "requests": [{"instruction": string, "zone": string}]}
 Otherwise reply json: {"status": "done", "report": ${b.shape}}`
-    : `This is the last round: grade now with what you have. Reply json: {"status": "done", "report": ${b.shape}}`}`;
+    : `This is the last round: judge now with what you have. Reply json: {"status": "done", "report": ${b.shape}}`}`;
 
   const reply = await ask<GuideReply>(prompt, frames);
   if (reply.status === "need_more" && !canAsk) throw new Error("model asked for more on last round");
   return reply;
 }
 
-// Upload mode: grade the photos / video frames as they are.
+// Upload mode: judge the photos / video frames as they are.
 export async function gradeUpload(frames: string[], t: Target) {
   const b = brief(t);
-  return ask<CheckReport>(`${b.text}\n\nGrade the haircut in these photos. Reply json: ${b.shape}`, frames);
+  return ask<CheckReport>(`${b.text}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`, frames);
 }
 
 // Dispute: the barber explains why part of the cut was intentional (client preference).
@@ -191,14 +221,15 @@ export async function regradeWithContext(frames: string[], t: Target, original: 
   const b = brief(t);
   const prompt = `${b.text}
 
-You graded this haircut before: overall ${original.overall_score}. Your verdict: "${original.verdict}".
+You judged this haircut before: overall ${original.overall_score}. Your verdict: "${original.verdict}".
+${original.read ? `You read it as: "${original.read}".` : ""}
 Your flags were: ${original.flags.map((f) => `${f.issue} at ${f.where}`).join("; ") || "none"}.
 
 The barber disputes the grade and explains: "${reason}"
 
-Re-grade the same photos. Where the explanation shows something was an intentional choice or the client's
-personal preference, judge it against THAT request instead of the original target and do not penalize it.
-Real technical mistakes (dark spots, lines in the blend, uneven or crooked edges) still count.
-In the verdict, say briefly what changed and why. Reply json: ${b.shape}`;
+Re-judge the same photos. Where the explanation shows something was intentional or the client's personal
+preference, judge it against THAT request and do not penalize it. If the explanation corrects how you read
+the cut, use their reading. Real technical mistakes (dark spots, lines in the blend, uneven or crooked edges)
+still count. In the verdict, say briefly what changed and why. Reply json: ${b.shape}`;
   return ask<CheckReport>(prompt, frames);
 }
