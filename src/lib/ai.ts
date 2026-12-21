@@ -13,6 +13,7 @@ export type Flag = {
   severity: "low" | "medium" | "high";
   where: string; // plain-language location, e.g. "back left, just above the occipital bone"
   fix: string;
+  label?: string; // 2-4 word tag drawn on the photo, e.g. "Dark spot — blend up"
   frame?: number; // which photo shows it best
   box?: [number, number, number, number]; // x, y, width, height as fractions (0-1) of that photo
 };
@@ -94,6 +95,7 @@ ${cats}`,
  "categories": [{"key": string, "name": string, "score": number, "notes": string}],  // exactly the keys above
  "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
             "severity": "low|medium|high", "where": string, "fix": string,
+            "label": string,                       // 2-4 words drawn on the photo, problem + quick fix, e.g. "Dark spot, blend up"
             "frame": number,                       // the Frame number that shows this problem best
             "box": [x, y, width, height]}],        // tight box around the problem in that frame, fractions 0-1 from the top-left corner
                                                    // most important first; empty if clean

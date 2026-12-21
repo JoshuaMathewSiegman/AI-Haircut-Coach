@@ -87,14 +87,22 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
 
   return (
     <div className="space-y-3">
-      <label className="grid cursor-pointer place-items-center rounded-2xl border border-dashed border-neutral-700 p-8 text-center hover:border-amber-400">
-        <input type="file" accept="image/*,video/*" multiple className="hidden"
-          onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
-        <span className="font-semibold">Add photos or a video</span>
-        <span className="mt-1 text-sm text-neutral-400">
-          {FOCUS[focus].uploadHint} A short video works too.
-        </span>
-      </label>
+      <div className="grid grid-cols-2 gap-3">
+        {/* capture="environment" opens the phone's main (back) camera directly */}
+        <label className="grid cursor-pointer place-items-center rounded-2xl bg-amber-400 p-5 text-center font-semibold text-black">
+          <input type="file" accept="image/*" capture="environment" className="hidden"
+            onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+          📷 Take photo
+          <span className="text-xs font-normal">back camera · tap again for each angle</span>
+        </label>
+        <label className="grid cursor-pointer place-items-center rounded-2xl border border-dashed border-neutral-700 p-5 text-center hover:border-amber-400">
+          <input type="file" accept="image/*,video/*" multiple className="hidden"
+            onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
+          <span className="font-semibold">Choose photos / video</span>
+          <span className="text-xs text-neutral-400">from your library</span>
+        </label>
+      </div>
+      <p className="text-xs text-neutral-500">{FOCUS[focus].uploadHint}</p>
 
       {frames.length > 0 && (
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">

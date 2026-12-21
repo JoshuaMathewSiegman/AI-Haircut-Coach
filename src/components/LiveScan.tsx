@@ -53,10 +53,15 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
     let cancelled = false;
     (async () => {
       try {
-        const stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: front ? "user" : "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-          audio: false,
-        });
+        // Ask firmly for the chosen camera first; some phones ignore a soft request.
+        const want = front ? "user" : "environment";
+        const size = { width: { ideal: 1920 }, height: { ideal: 1080 } };
+        let stream: MediaStream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { exact: want }, ...size }, audio: false });
+        } catch {
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: want, ...size }, audio: false });
+        }
         if (cancelled) return stream.getTracks().forEach((t) => t.stop());
         streamRef.current = stream;
         if (videoRef.current) {
