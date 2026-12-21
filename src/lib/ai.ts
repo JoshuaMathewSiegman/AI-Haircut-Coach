@@ -13,11 +13,14 @@ export type Flag = {
   severity: "low" | "medium" | "high";
   where: string; // plain-language location, e.g. "back left, just above the occipital bone"
   fix: string;
+  frame?: number; // which photo shows it best
+  box?: [number, number, number, number]; // x, y, width, height as fractions (0-1) of that photo
 };
 
 export type CategoryScore = { key: string; name: string; score: number; notes: string }; // score 0-10
 
 export type CheckReport = {
+  frame_paths?: string[]; // storage paths of the photos the AI saw, in Frame order (added by the server)
   overall_score: number; // 0-100
   verdict: string;
   observed: {               // what the AI thinks it is looking at
@@ -50,12 +53,19 @@ How to grade:
 - Distinguish real problems from lighting: a shadow cast by the head shape or a lamp is not a dark spot.
   A dark spot is a patch where the hair is visibly LONGER than the gradient around it.
 - Always say WHERE in plain words ("back left, 2 cm above the occipital bone").
+- For every flag, name the frame that shows it best and give a tight box around the exact problem area
+  in that frame (x, y, width, height as fractions of the image, origin top-left). Keep boxes small and precise.
 - Never guess about areas you cannot see clearly: list them in not_visible and lower confidence.
 - Scores: 10 = shop-quality, 8 = good with tiny touch-ups, 6 = noticeable issues, 4 or less = needs real work.
 Always reply with a single json object and nothing else.`;
 
+// Each photo is preceded by its label ("Frame 0", "Frame 1", ...) so the AI can
+// say which photo a problem is in and draw a box around it.
 function images(frames: string[]) {
-  return frames.map((url) => ({ type: "input_image" as const, image_url: url, detail: "high" as const }));
+  return frames.flatMap((url, i) => [
+    { type: "input_text" as const, text: `Frame ${i}:` },
+    { type: "input_image" as const, image_url: url, detail: "high" as const },
+  ]);
 }
 
 function parse<T>(text: string): T {
@@ -83,7 +93,10 @@ ${cats}`,
  },
  "categories": [{"key": string, "name": string, "score": number, "notes": string}],  // exactly the keys above
  "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
-            "severity": "low|medium|high", "where": string, "fix": string}],   // most important first; empty if clean
+            "severity": "low|medium|high", "where": string, "fix": string,
+            "frame": number,                       // the Frame number that shows this problem best
+            "box": [x, y, width, height]}],        // tight box around the problem in that frame, fractions 0-1 from the top-left corner
+                                                   // most important first; empty if clean
  "next_step": string,         // the single most important fix right now
  "confidence": number,        // 0-1
  "not_visible": [string]

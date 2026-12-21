@@ -20,6 +20,14 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const reports = (results ?? []).map((r) => ({ id: r.id as string, report: r.result as CheckReport }))
     .filter((r) => Array.isArray(r.report?.categories));
   const [latest, ...earlier] = reports;
+
+  // Short-lived links (1 hour) to the private photos each report was based on.
+  const sign = async (paths: string[] = []) => {
+    if (!paths.length) return [];
+    const { data } = await supabase.storage.from("scans").createSignedUrls(paths, 3600);
+    return (data ?? []).map((d) => d.signedUrl ?? "");
+  };
+  const photoSets = await Promise.all(reports.map((r) => sign(r.report.frame_paths)));
   const neck = NECKLINES.find((n) => n.key === session.neckline)?.name;
   const darkSpots = (r: CheckReport) => r.flags.filter((f) => f.issue === "dark_spot").length;
 
@@ -33,7 +41,7 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
         {session.notes && <p className="mt-1 text-sm text-neutral-400">“{session.notes}”</p>}
       </div>
 
-      {latest && <Report report={latest.report} />}
+      {latest && <Report report={latest.report} photoUrls={photoSets[0]} />}
 
       <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method}
         focus={focus} hasReport={!!latest} />
@@ -47,7 +55,7 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
           </p>
           <details className="text-sm">
             <summary className="cursor-pointer text-neutral-400">Earlier checks</summary>
-            <div className="mt-2 space-y-3">{earlier.map((r) => <Report key={r.id} report={r.report} />)}</div>
+            <div className="mt-2 space-y-3">{earlier.map((r, i) => <Report key={r.id} report={r.report} photoUrls={photoSets[i + 1]} />)}</div>
           </details>
         </section>
       )}
