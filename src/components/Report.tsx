@@ -128,11 +128,18 @@ export default function Report({ report, photoUrls = [] }: { report: CheckReport
 
   return (
     <div className="space-y-4 rounded-2xl border border-neutral-800 p-4">
-      {/* Score + one line */}
-      <div className="flex items-center gap-3">
-        <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
-        <p className="flex-1 text-sm">{report.verdict}</p>
-      </div>
+      {/* Custom / in-progress checks lead with a straight answer; full grades lead with the score */}
+      {report.answer ? (
+        <div className={`rounded-xl p-4 ${report.answer.pass ? "bg-green-600 text-black" : "bg-red-600 text-white"}`}>
+          <p className="text-2xl font-bold">{report.answer.pass ? "✓ Good" : "✗ Not yet"}</p>
+          <p className="mt-1 font-medium">{report.answer.headline}</p>
+        </div>
+      ) : (
+        <div className="flex items-center gap-3">
+          <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
+          <p className="flex-1 text-sm">{report.verdict}</p>
+        </div>
+      )}
 
       {/* Photos with arrows */}
       {frames.length > 0 ? (

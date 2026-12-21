@@ -45,6 +45,7 @@ export async function POST(req: Request) {
   const target: Target = {
     focus: session.focus as FocusKey, cut_type: session.cut_type, height: session.height,
     compression: session.compression, finish: session.finish, neckline: session.neckline, notes: session.notes,
+    step: session.step, question: session.question,
   };
 
   // Keep the first pass and the newest follow-up angles if there are too many.

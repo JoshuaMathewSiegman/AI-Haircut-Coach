@@ -1,6 +1,6 @@
 import "server-only";
 import OpenAI from "openai";
-import { CATEGORIES, FOCUS, describeTarget, type Target } from "./spec";
+import { CATEGORIES, FOCUS, describeTarget, getStep, type Target } from "./spec";
 
 // Created on first use (not at build time), reading OPENAI_API_KEY from the environment.
 let client: OpenAI | null = null;
@@ -21,6 +21,7 @@ export type Flag = {
 export type CategoryScore = { key: string; name: string; score: number; notes: string }; // score 0-10
 
 export type CheckReport = {
+  answer?: { pass: boolean; headline: string }; // custom / in-progress checks: a straight yes-or-no answer
   frame_paths?: string[]; // storage paths of the photos the AI saw, in Frame order (added by the server)
   dispute?: string;        // set on a re-grade: the barber's explanation
   disputed_from?: string;  // id of the grade that was disputed
@@ -77,6 +78,7 @@ function parse<T>(text: string): T {
 }
 
 function brief(t: Target) {
+  if (t.focus === "custom") return customBrief(t);
   const focus = FOCUS[t.focus];
   const cats = focus.categories
     .map((k) => `- ${k} ("${CATEGORIES[k].name}"): ${CATEGORIES[k].standard}`)
@@ -104,6 +106,41 @@ ${cats}`,
                                                    // most important first; empty if clean
  "next_step": string,         // the single most important fix right now
  "confidence": number,        // 0-1
+ "not_visible": [string]
+}`,
+  };
+}
+
+// Custom question or a work-in-progress step: answer only that, don't grade the rest.
+function customBrief(t: Target) {
+  const step = getStep(t.step ?? null);
+  const stepText = step && step.key !== "other"
+    ? `The haircut is UNFINISHED. The barber is at this step: ${step.name}.
+What this step should look like when done right: ${step.standard}`
+    : "The haircut may be unfinished.";
+  const q = t.question?.trim() || (step && step.key !== "other" ? `Is the ${step.name.toLowerCase()} done correctly?` : "Is it done correctly?");
+  return {
+    focus: FOCUS.custom,
+    text: `WHAT TO JUDGE: only the user's question below. ${stepText}
+Final target (for context only): ${describeTarget(t)}
+THE QUESTION: "${q}"
+
+Judge ONLY what the question / step is about. Anything that belongs to later steps is expected to be unfinished:
+do not flag it and do not lower the score for it. Be direct: a barber wants a yes or no and where to fix.`,
+    shape: `{
+ "answer": {"pass": boolean, "headline": string},   // pass = yes, done right. headline: one short sentence, e.g. "Skin line sits 1 cm higher on the left"
+ "overall_score": number,     // 0-100 for this step only
+ "verdict": string,           // one or two sentences with the key detail
+ "observed": {"cut_type": string, "height": string, "compression": string, "finish": string, "neckline": string,
+              "matches_target": boolean, "notes": string},  // use "n/a" where not relevant
+ "categories": [{"key": "step", "name": string, "score": number, "notes": string}],   // 1-3 items about this question only
+ "flags": [{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|other",
+            "severity": "low|medium|high", "where": string, "fix": string,
+            "label": string,                       // 2-4 words drawn on the photo, e.g. "Higher on this side"
+            "frame": number,                       // the Frame number that shows it best
+            "box": [x, y, width, height]}],        // tight box, fractions 0-1 from the top-left; empty list if it passes
+ "next_step": string,         // what to do now
+ "confidence": number,
  "not_visible": [string]
 }`,
   };

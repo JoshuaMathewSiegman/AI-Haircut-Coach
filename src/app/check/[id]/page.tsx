@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
-import { FOCUS, NECKLINES, targetLabel, type FocusKey } from "@/lib/spec";
+import { FOCUS, NECKLINES, targetLabel, anglesFor, getStep, type FocusKey } from "@/lib/spec";
 import type { CheckReport } from "@/lib/ai";
 import Report from "@/components/Report";
 import CheckRunner from "@/components/CheckRunner";
@@ -48,7 +48,14 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
             ? <>Client: {client ? <Link href={`/clients/${client.id}`} className="underline">{clientName}</Link> : clientName}</>
             : "My haircut"} · {FOCUS[focus].label}
         </p>
-        <h1 className="text-2xl font-bold capitalize">{targetLabel(session) || "Haircut"}{neck ? ` · ${neck}` : ""}</h1>
+        {focus === "custom" ? (
+          <>
+            <h1 className="text-2xl font-bold">{getStep(session.step)?.key !== "other" ? getStep(session.step)?.name ?? "Custom check" : "Custom check"}</h1>
+            {session.question && <p className="mt-1 text-neutral-300">“{session.question}”</p>}
+          </>
+        ) : (
+          <h1 className="text-2xl font-bold capitalize">{targetLabel(session) || "Haircut"}{neck ? ` · ${neck}` : ""}</h1>
+        )}
         {session.notes && <p className="mt-1 text-sm text-neutral-400">“{session.notes}”</p>}
       </div>
 
@@ -60,7 +67,7 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
       )}
       {latest && <Report report={latest.report} photoUrls={photoSets[0]} />}
 
-      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={focus}
+      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={anglesFor(focus, session.step)}
         latestResultId={latest?.id ?? null} canDispute={!!latest && !alreadyDisputed}
         saved={session.saved} isPublic={session.is_public} profilePublic={!!profile?.is_public && !!profile?.handle}
         consentOk={session.audience !== "barber" || session.client_consent} />

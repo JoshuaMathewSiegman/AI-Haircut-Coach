@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { FOCUS, CUT_TYPES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, type FocusKey } from "@/lib/spec";
+import { FOCUS, CUT_TYPES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, STEPS, type FocusKey } from "@/lib/spec";
 
 type Opt = { key: string; name: string; def?: string };
 
@@ -40,6 +40,8 @@ export default function NewCheck() {
   }, []);
   const [consent, setConsent] = useState(false);
   const [focus, setFocus] = useState<FocusKey>("back");
+  const [step, setStep] = useState<string>("skin_line");
+  const [question, setQuestion] = useState("");
   const [cutType, setCutType] = useState("taper");
   const [height, setHeight] = useState<string | null>("low");
   const [compression, setCompression] = useState<string | null>("standard");
@@ -50,7 +52,8 @@ export default function NewCheck() {
   const [busy, setBusy] = useState(false);
 
   const isClipper = cutType === "taper" || cutType === "fade";
-  const canStart = audience === "self" || ((clientId || clientName.trim()) && consent);
+  const customOk = focus !== "custom" || step !== "other" || question.trim().length >= 5;
+  const canStart = customOk && (audience === "self" || ((clientId || clientName.trim()) && consent));
 
   async function create() {
     setBusy(true);
@@ -72,6 +75,7 @@ export default function NewCheck() {
     }
     const { data, error } = await supabase.from("sessions").insert({
       user_id: user.id, audience, method, focus, cut_type: cutType,
+      step: focus === "custom" ? step : null, question: focus === "custom" ? question.trim() || null : null,
       height: isClipper ? height : null, compression: isClipper ? compression : null, finish: isClipper ? finish : null,
       neckline, target_style: cutType,
       client_id: cid, client_name: cname,
@@ -130,10 +134,26 @@ export default function NewCheck() {
             </button>
           ))}
         </div>
+        {focus === "custom" && (
+          <div className="space-y-3 rounded-xl border border-amber-400/40 p-3">
+            <p className="text-sm">Which step are you checking? <span className="text-neutral-500">The AI ignores anything that isn&apos;t done yet.</span></p>
+            <div className="flex flex-wrap gap-2">
+              {STEPS.map((st) => (
+                <button key={st.key} title={st.standard} onClick={() => setStep(st.key)}
+                  className={`rounded-lg px-3 py-1.5 text-sm ${step === st.key ? "bg-amber-400 text-black" : "border border-neutral-700"}`}>
+                  {st.name}
+                </button>
+              ))}
+            </div>
+            <textarea value={question} onChange={(e) => setQuestion(e.target.value)} rows={2} maxLength={300}
+              placeholder={step === "other" ? "Ask the AI anything, e.g. Is my part straight?" : "Optional: your exact question, e.g. Is my skin line symmetrical on both sides?"}
+              className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2.5 text-sm" />
+          </div>
+        )}
       </section>
 
       <section className="space-y-3">
-        <h2 className="text-sm text-neutral-400">3 · What is the cut supposed to be?</h2>
+        <h2 className="text-sm text-neutral-400">3 · What is the cut supposed to be?{focus === "custom" ? " (the finished look, for context)" : ""}</h2>
         <Row label="Type" opts={CUT_TYPES} value={cutType} set={setCutType} />
         {isClipper && (
           <>

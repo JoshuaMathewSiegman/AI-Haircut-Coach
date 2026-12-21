@@ -2,7 +2,7 @@
 // Everything the AI grades against lives here, in plain barber language,
 // so Josh can tune the standard without touching the AI code.
 
-export type FocusKey = "back" | "sides" | "fade_all" | "lineup" | "top" | "whole";
+export type FocusKey = "back" | "sides" | "fade_all" | "lineup" | "top" | "whole" | "custom";
 
 export const CATEGORIES: Record<string, { name: string; standard: string }> = {
   blend: { name: "Blend", standard: "Smooth gradient with no visible lines or shelves where one guard length meets the next." },
@@ -61,6 +61,14 @@ export const FOCUS: Record<FocusKey, {
     barberPass: ["Top from above", "Front", "Their left side", "Their right side", "Crown"],
     uploadHint: "From above, front, both sides and the crown.",
   },
+  custom: {
+    label: "Custom / in progress", desc: "Check one step or ask your own question",
+    categories: [],
+    zones: "only what the question or step is about",
+    selfPass: ["Left side to the camera", "Back left corner", "Back of your head to the camera", "Back right corner", "Right side to the camera", "Face the camera"],
+    barberPass: ["Their left side", "Back left corner", "Straight back", "Back right corner", "Their right side", "Front"],
+    uploadHint: "Photos that clearly show the part you're asking about, from both sides if it's about symmetry.",
+  },
   whole: {
     label: "Whole haircut", desc: "Everything",
     categories: ["blend", "dark_spots", "height", "compression", "neckline", "lineup", "scissor", "symmetry"],
@@ -70,6 +78,23 @@ export const FOCUS: Record<FocusKey, {
     uploadHint: "Front, both sides, back, both back corners, nape and top.",
   },
 };
+
+// Work-in-progress steps: what "done right" means at that point of the cut.
+// "uses" picks which angles the live scan asks for.
+export const STEPS: { key: string; name: string; standard: string; uses: FocusKey }[] = [
+  { key: "skin_line", name: "Skin line / guideline", uses: "fade_all",
+    standard: "The lowest line (skin line or guideline) sits at the same height on both sides, runs level across the back, and is straight and unbroken with no skipped patches. Nothing above it is finished yet." },
+  { key: "bulk", name: "Bulk removed", uses: "fade_all",
+    standard: "Weight has been taken out evenly: same length at the same height on both sides and the back, no missed patches. Blending has not started yet." },
+  { key: "first_blend", name: "First blend pass", uses: "fade_all",
+    standard: "The main transition has been started at an even height all around; hard lines are softened but do not need to be perfect yet. Detailing is not done." },
+  { key: "boxup_outline", name: "Box-up outline", uses: "back",
+    standard: "The back neckline outline is straight, level, centered on the spine, with both corners at the same height and angle." },
+  { key: "lineup_shape", name: "Line-up shape", uses: "lineup",
+    standard: "The front and temple shape is symmetrical, corners at the same height, not pushed back too far; edges clean." },
+  { key: "other", name: "Something else", uses: "custom", standard: "" },
+];
+export const getStep = (k: string | null) => STEPS.find((x) => x.key === k);
 
 export const CUT_TYPES = [
   { key: "taper", name: "Taper", def: "Short only at the sideburns and nape (the edges); the rest of the sides keep length." },
@@ -102,7 +127,14 @@ export const NECKLINES = [
 export type Target = {
   focus: FocusKey; cut_type: string; height: string | null; compression: string | null;
   finish: string | null; neckline: string; notes: string | null;
+  step?: string | null; question?: string | null;
 };
+
+// Which angles to ask for / suggest: a custom check borrows them from its step.
+export function anglesFor(focus: FocusKey, step?: string | null): FocusKey {
+  if (focus !== "custom") return focus;
+  return getStep(step ?? null)?.uses ?? "custom";
+}
 
 const find = (list: { key: string; name: string; def: string }[], k: string | null) => list.find((x) => x.key === k);
 
