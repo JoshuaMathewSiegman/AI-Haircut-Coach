@@ -53,7 +53,7 @@ export async function POST(req: Request) {
   const paths = scans.flatMap((s) => s.frame_paths as string[]);
   const chosen = paths.length > MAX_FRAMES ? [...paths.slice(0, 8), ...paths.slice(-(MAX_FRAMES - 8))] : paths;
   const { urls: frames, loaded } = await loadFrames(supabase, chosen);
-  if (frames.length < 2) return NextResponse.json({ error: "Not enough photos. Add at least 2." }, { status: 400 });
+  if (frames.length < 1) return NextResponse.json({ error: "Add at least one photo." }, { status: 400 });
 
   try {
     let report;

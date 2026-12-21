@@ -226,7 +226,10 @@ Otherwise reply json: {"status": "done", "report": ${b.shape}}`
 // Upload mode: judge the photos / video frames as they are.
 export async function gradeUpload(frames: string[], t: Target) {
   const b = brief(t);
-  return ask<CheckReport>(`${b.text}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`, frames);
+  const single = frames.length === 1
+    ? "\nOnly ONE photo was sent: judge only what this photo shows, list everything else in not_visible, set left_right to null unless both sides are in this photo, and don't lower the score for what you can't see."
+    : "";
+  return ask<CheckReport>(`${b.text}${single}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`, frames);
 }
 
 export type Correction = { n: number; reason: string; note?: string };

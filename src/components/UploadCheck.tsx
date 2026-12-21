@@ -166,7 +166,7 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
       {busy && <p className="text-sm text-amber-300">{busy}</p>}
       {error && <p className="rounded-lg bg-red-950 p-3 text-sm text-red-200">{error}</p>}
 
-      <button onClick={submit} disabled={frames.length < 2 || !!busy}
+      <button onClick={submit} disabled={frames.length < 1 || !!busy}
         className="w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black disabled:opacity-40">
         Check this haircut
       </button>
