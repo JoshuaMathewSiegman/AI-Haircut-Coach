@@ -5,26 +5,21 @@ import { useRouter } from "next/navigation";
 import LiveScan from "./LiveScan";
 import UploadCheck from "./UploadCheck";
 import BuyButton from "./BuyButton";
-import { postJSON } from "@/lib/upload";
+import AfterGrade from "./AfterGrade";
 import type { FocusKey } from "@/lib/spec";
 
-// Runs a check (live or upload) and refreshes the page to show the saved report.
+// Runs a check (live or upload). Once graded, shows the after-grade actions;
+// "Re-check" opens the camera/upload again for an updated version of the cut.
 export default function CheckRunner(p: {
-  sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; focus: FocusKey; hasReport: boolean;
+  sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; focus: FocusKey;
+  latestResultId: string | null; canDispute: boolean; saved: boolean; isPublic: boolean;
+  profilePublic: boolean; consentOk: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(!p.hasReport);
+  const [open, setOpen] = useState(!p.latestResultId);
   const [method, setMethod] = useState(p.method);
   const [noCredits, setNoCredits] = useState(false);
-
   const done = () => { setOpen(false); router.refresh(); };
-
-  async function remove() {
-    if (!confirm("Delete this check and all its photos?")) return;
-    await postJSON("/api/session-delete", { sessionId: p.sessionId });
-    router.push("/dashboard");
-    router.refresh();
-  }
 
   return (
     <div className="space-y-4">
@@ -40,25 +35,25 @@ export default function CheckRunner(p: {
 
       {open ? (
         <>
-          <div className="flex gap-2 text-sm">
-            {(["live", "upload"] as const).map((m) => (
+          <div className="flex items-center gap-2 text-sm">
+            {(["upload", "live"] as const).map((m) => (
               <button key={m} onClick={() => setMethod(m)}
                 className={`rounded-lg px-3 py-1.5 ${method === m ? "bg-neutral-800" : "text-neutral-500"}`}>
-                {m === "live" ? "Live scan" : "Upload photos / video"}
+                {m === "live" ? "Live scan" : "Photos / video"}
               </button>
             ))}
+            {p.latestResultId && (
+              <button onClick={() => setOpen(false)} className="ml-auto text-neutral-500">Cancel</button>
+            )}
           </div>
           {method === "live"
             ? <LiveScan sessionId={p.sessionId} userId={p.userId} audience={p.audience} focus={p.focus} onDone={done} onNoCredits={() => setNoCredits(true)} />
             : <UploadCheck sessionId={p.sessionId} userId={p.userId} focus={p.focus} onDone={done} onNoCredits={() => setNoCredits(true)} />}
         </>
-      ) : (
-        <button onClick={() => setOpen(true)}
-          className="w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">
-          Fixed it? Check again
-        </button>
-      )}
-      <button onClick={remove} className="text-sm text-neutral-500 hover:text-red-400">Delete this check and its photos</button>
+      ) : p.latestResultId ? (
+        <AfterGrade sessionId={p.sessionId} resultId={p.latestResultId} saved={p.saved} isPublic={p.isPublic}
+          canDispute={p.canDispute} profilePublic={p.profilePublic} consentOk={p.consentOk} onRecheck={() => setOpen(true)} />
+      ) : null}
     </div>
   );
 }

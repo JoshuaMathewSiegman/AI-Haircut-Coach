@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
 import { FOCUS, NECKLINES, targetLabel, type FocusKey } from "@/lib/spec";
@@ -10,10 +11,11 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const { supabase, user } = await getUser();
   if (!user) redirect("/login");
 
-  const [{ data: session }, { data: results }] = await Promise.all([
-    supabase.from("sessions").select("*").eq("id", id).single(),
+  const [{ data: session }, { data: results }, { data: profile }] = await Promise.all([
+    supabase.from("sessions").select("*, clients(id, name)").eq("id", id).single(),
     supabase.from("ai_results").select("*").eq("session_id", id).eq("kind", "check")
       .order("created_at", { ascending: false }),
+    supabase.from("profiles").select("handle, is_public").eq("id", user.id).single(),
   ]);
   if (!session) notFound();
   const focus = (session.focus in FOCUS ? session.focus : "whole") as FocusKey;
@@ -30,31 +32,48 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const photoSets = await Promise.all(reports.map((r) => sign(r.report.frame_paths)));
   const neck = NECKLINES.find((n) => n.key === session.neckline)?.name;
   const darkSpots = (r: CheckReport) => r.flags.filter((f) => f.issue === "dark_spot").length;
+  const alreadyDisputed = !!latest && (!!latest.report.dispute || reports.some((r) => r.report.disputed_from === latest.id));
+  const client = session.clients as { id: string; name: string } | null;
+  const clientName = client?.name ?? session.client_name;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
+      <div className="flex items-center justify-between">
+        <Link href="/dashboard" className="text-sm text-neutral-400">← Home</Link>
+        {session.saved && <Link href="/book" className="text-sm text-amber-400">Grade book →</Link>}
+      </div>
       <div>
         <p className="text-sm text-amber-400">
-          {session.audience === "barber" ? `Client: ${session.client_name}` : "My haircut"} · {FOCUS[focus].label}
+          {session.audience === "barber"
+            ? <>Client: {client ? <Link href={`/clients/${client.id}`} className="underline">{clientName}</Link> : clientName}</>
+            : "My haircut"} · {FOCUS[focus].label}
         </p>
         <h1 className="text-2xl font-bold capitalize">{targetLabel(session) || "Haircut"}{neck ? ` · ${neck}` : ""}</h1>
         {session.notes && <p className="mt-1 text-sm text-neutral-400">“{session.notes}”</p>}
       </div>
 
+      {latest?.report.dispute && (
+        <p className="rounded-xl bg-neutral-900 p-3 text-sm">
+          <span className="text-amber-300">Adjusted for client preference</span> (was {latest.report.original_score}) —
+          <span className="text-neutral-400"> “{latest.report.dispute}”</span>
+        </p>
+      )}
       {latest && <Report report={latest.report} photoUrls={photoSets[0]} />}
 
-      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method}
-        focus={focus} hasReport={!!latest} />
+      <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={focus}
+        latestResultId={latest?.id ?? null} canDispute={!!latest && !alreadyDisputed}
+        saved={session.saved} isPublic={session.is_public} profilePublic={!!profile?.is_public && !!profile?.handle}
+        consentOk={session.audience !== "barber" || session.client_consent} />
 
       {reports.length > 1 && (
         <section className="space-y-2">
-          <h2 className="font-semibold">Before → after</h2>
+          <h2 className="font-semibold">History of this cut</h2>
           <p className="text-sm text-neutral-400">
             Score {reports.slice().reverse().map((r) => r.report.overall_score).join(" → ")}
             {" · "}dark spots {reports.slice().reverse().map((r) => darkSpots(r.report)).join(" → ")}
           </p>
           <details className="text-sm">
-            <summary className="cursor-pointer text-neutral-400">Earlier checks</summary>
+            <summary className="cursor-pointer text-neutral-400">Earlier grades</summary>
             <div className="mt-2 space-y-3">{earlier.map((r, i) => <Report key={r.id} report={r.report} photoUrls={photoSets[i + 1]} />)}</div>
           </details>
         </section>

@@ -22,6 +22,9 @@ export type CategoryScore = { key: string; name: string; score: number; notes: s
 
 export type CheckReport = {
   frame_paths?: string[]; // storage paths of the photos the AI saw, in Frame order (added by the server)
+  dispute?: string;        // set on a re-grade: the barber's explanation
+  disputed_from?: string;  // id of the grade that was disputed
+  original_score?: number; // score before the dispute
   overall_score: number; // 0-100
   verdict: string;
   observed: {               // what the AI thinks it is looking at
@@ -142,4 +145,23 @@ Otherwise reply json: {"status": "done", "report": ${b.shape}}`
 export async function gradeUpload(frames: string[], t: Target) {
   const b = brief(t);
   return ask<CheckReport>(`${b.text}\n\nGrade the haircut in these photos. Reply json: ${b.shape}`, frames);
+}
+
+// Dispute: the barber explains why part of the cut was intentional (client preference).
+// Re-grade the same photos with that context: don't penalize what was asked for,
+// still flag real technical mistakes.
+export async function regradeWithContext(frames: string[], t: Target, original: CheckReport, reason: string) {
+  const b = brief(t);
+  const prompt = `${b.text}
+
+You graded this haircut before: overall ${original.overall_score}. Your verdict: "${original.verdict}".
+Your flags were: ${original.flags.map((f) => `${f.issue} at ${f.where}`).join("; ") || "none"}.
+
+The barber disputes the grade and explains: "${reason}"
+
+Re-grade the same photos. Where the explanation shows something was an intentional choice or the client's
+personal preference, judge it against THAT request instead of the original target and do not penalize it.
+Real technical mistakes (dark spots, lines in the blend, uneven or crooked edges) still count.
+In the verdict, say briefly what changed and why. Reply json: ${b.shape}`;
+  return ask<CheckReport>(prompt, frames);
 }

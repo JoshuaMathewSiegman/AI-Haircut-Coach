@@ -14,8 +14,8 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     supabase.from("sessions").select("*").order("created_at", { ascending: false }),
   ]);
   const credits = profile?.credits ?? 0;
-  const mine = sessions?.filter((s) => s.audience === "self") ?? [];
-  const clients = sessions?.filter((s) => s.audience === "barber") ?? [];
+  const drafts = sessions?.filter((s) => !s.saved) ?? [];
+  const savedCount = (sessions?.length ?? 0) - drafts.length;
 
   const row = (s: NonNullable<typeof sessions>[number]) => (
     <li key={s.id}>
@@ -60,16 +60,16 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         </div>
       </section>
 
+      <Link href="/book" className="flex items-center justify-between rounded-2xl border border-neutral-800 p-5 hover:border-neutral-600">
+        <span><span className="font-semibold">Grade book</span><span className="block text-sm text-neutral-400">{savedCount} saved cuts · clients &amp; history</span></span>
+        <span className="text-amber-400">→</span>
+      </Link>
+
       <section>
-        <h2 className="mb-3 font-semibold">My haircuts</h2>
-        {mine.length ? <ul className="space-y-2">{mine.map(row)}</ul> : <p className="text-sm text-neutral-500">None yet.</p>}
+        <h2 className="mb-1 font-semibold">Unsaved</h2>
+        <p className="mb-3 text-xs text-neutral-500">Checks you haven&apos;t saved or discarded yet.</p>
+        {drafts.length ? <ul className="space-y-2">{drafts.map(row)}</ul> : <p className="text-sm text-neutral-500">None.</p>}
       </section>
-      {clients.length > 0 && (
-        <section>
-          <h2 className="mb-3 font-semibold">Clients</h2>
-          <ul className="space-y-2">{clients.map(row)}</ul>
-        </section>
-      )}
     </div>
   );
 }

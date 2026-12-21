@@ -18,9 +18,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="font-semibold tracking-tight">
               <span className="text-amber-400">✂</span> AI Haircut Coach
             </Link>
-            <Link href="/dashboard" className="text-sm text-neutral-300 hover:text-white">
-              My checks
-            </Link>
+            <div className="flex gap-4 text-sm text-neutral-300">
+              <Link href="/book" className="hover:text-white">Grade book</Link>
+              <Link href="/barbers" className="hover:text-white">Barbers</Link>
+              <Link href="/profile" className="hover:text-white">Profile</Link>
+            </div>
           </nav>
         </header>
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6">{children}</main>

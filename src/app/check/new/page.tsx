@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { FOCUS, CUT_TYPES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, type FocusKey } from "@/lib/spec";
@@ -26,6 +26,18 @@ export default function NewCheck() {
   const router = useRouter();
   const [audience, setAudience] = useState<"self" | "barber">("self");
   const [clientName, setClientName] = useState("");
+  const [clients, setClients] = useState<{ id: string; name: string }[]>([]);
+  const [clientId, setClientId] = useState<string>(""); // "" = new client
+
+  // Load this barber's clients; ?client=<id> preselects one ("new cut for this client").
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.from("clients").select("id, name").order("name").then(({ data }) => {
+      setClients(data ?? []);
+      const pre = new URLSearchParams(window.location.search).get("client");
+      if (pre && data?.some((c) => c.id === pre)) { setAudience("barber"); setClientId(pre); }
+    });
+  }, []);
   const [consent, setConsent] = useState(false);
   const [focus, setFocus] = useState<FocusKey>("back");
   const [cutType, setCutType] = useState("taper");
@@ -38,18 +50,31 @@ export default function NewCheck() {
   const [busy, setBusy] = useState(false);
 
   const isClipper = cutType === "taper" || cutType === "fade";
-  const canStart = audience === "self" || (clientName.trim() && consent);
+  const canStart = audience === "self" || ((clientId || clientName.trim()) && consent);
 
   async function create() {
     setBusy(true);
     const supabase = createClient();
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push("/login");
+
+    // Barber: use the chosen client, or create a new one so future cuts build a history.
+    let cid: string | null = null, cname: string | null = null;
+    if (audience === "barber") {
+      if (clientId) {
+        cid = clientId; cname = clients.find((c) => c.id === clientId)?.name ?? null;
+      } else {
+        const { data: c, error: ce } = await supabase.from("clients")
+          .insert({ owner_id: user.id, name: clientName.trim() }).select("id, name").single();
+        if (ce || !c) { alert(ce?.message); setBusy(false); return; }
+        cid = c.id; cname = c.name;
+      }
+    }
     const { data, error } = await supabase.from("sessions").insert({
       user_id: user.id, audience, method, focus, cut_type: cutType,
       height: isClipper ? height : null, compression: isClipper ? compression : null, finish: isClipper ? finish : null,
       neckline, target_style: cutType,
-      client_name: audience === "barber" ? clientName.trim() : null,
+      client_id: cid, client_name: cname,
       client_consent: audience === "barber" ? consent : false,
       notes: notes || null, status: "checking",
     }).select("id").single();
@@ -76,8 +101,17 @@ export default function NewCheck() {
         </div>
         {audience === "barber" && (
           <div className="space-y-2 rounded-xl border border-neutral-800 p-3">
-            <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Client name"
-              className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2.5" />
+            {clients.length > 0 && (
+              <select value={clientId} onChange={(e) => setClientId(e.target.value)}
+                className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2.5">
+                <option value="">+ New client</option>
+                {clients.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            )}
+            {!clientId && (
+              <input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="New client's name"
+                className="w-full rounded-lg border border-neutral-800 bg-neutral-950 p-2.5" />
+            )}
             <label className="flex items-start gap-2 text-sm text-neutral-300">
               <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-1 accent-amber-400" />
               My client agreed to photos of their haircut being taken and checked by AI.
