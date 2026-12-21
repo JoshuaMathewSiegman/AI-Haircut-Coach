@@ -3,20 +3,41 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
-import { STYLES, NECKLINES } from "@/lib/styles";
+import { FOCUS, CUT_TYPES, HEIGHTS, COMPRESSIONS, FINISHES, NECKLINES, type FocusKey } from "@/lib/spec";
 
-// Set up a check: whose hair, what style it should be, how the photos come in.
+type Opt = { key: string; name: string; def?: string };
+
+function Row({ label, opts, value, set }: { label: string; opts: Opt[]; value: string | null; set: (v: string) => void }) {
+  const pill = (on: boolean) => `rounded-lg px-3 py-1.5 text-sm ${on ? "bg-amber-400 text-black" : "border border-neutral-700"}`;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-neutral-500">{label}</p>
+      <div className="flex flex-wrap gap-2">
+        {opts.map((o) => (
+          <button key={o.key} title={o.def} className={pill(value === o.key)} onClick={() => set(o.key)}>{o.name}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Set up a check: whose hair, WHAT to judge, and what the cut is supposed to be.
 export default function NewCheck() {
   const router = useRouter();
   const [audience, setAudience] = useState<"self" | "barber">("self");
   const [clientName, setClientName] = useState("");
   const [consent, setConsent] = useState(false);
-  const [style, setStyle] = useState(STYLES[1].key);
+  const [focus, setFocus] = useState<FocusKey>("back");
+  const [cutType, setCutType] = useState("taper");
+  const [height, setHeight] = useState<string | null>("low");
+  const [compression, setCompression] = useState<string | null>("standard");
+  const [finish, setFinish] = useState<string | null>("skin");
   const [neckline, setNeckline] = useState("box_up");
-  const [method, setMethod] = useState<"live" | "upload">("live");
+  const [method, setMethod] = useState<"live" | "upload">("upload");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const isClipper = cutType === "taper" || cutType === "fade";
   const canStart = audience === "self" || (clientName.trim() && consent);
 
   async function create() {
@@ -25,7 +46,9 @@ export default function NewCheck() {
     const { data: { user } } = await supabase.auth.getUser();
     if (!user) return router.push("/login");
     const { data, error } = await supabase.from("sessions").insert({
-      user_id: user.id, audience, method, target_style: style, neckline,
+      user_id: user.id, audience, method, focus, cut_type: cutType,
+      height: isClipper ? height : null, compression: isClipper ? compression : null, finish: isClipper ? finish : null,
+      neckline, target_style: cutType,
       client_name: audience === "barber" ? clientName.trim() : null,
       client_consent: audience === "barber" ? consent : false,
       notes: notes || null, status: "checking",
@@ -34,25 +57,21 @@ export default function NewCheck() {
     router.push(`/check/${data.id}`);
   }
 
-  const card = (on: boolean) =>
-    `rounded-2xl border p-4 text-left ${on ? "border-amber-400 bg-amber-400/10" : "border-neutral-800"}`;
-  const pill = (on: boolean) =>
-    `rounded-lg px-3 py-1.5 text-sm ${on ? "bg-amber-400 text-black" : "border border-neutral-700"}`;
+  const card = (on: boolean) => `rounded-2xl border p-3 text-left ${on ? "border-amber-400 bg-amber-400/10" : "border-neutral-800"}`;
+
 
   return (
     <div className="space-y-7">
       <h1 className="text-2xl font-bold">New haircut check</h1>
 
       <section className="space-y-2">
-        <h2 className="text-sm text-neutral-400">Whose haircut?</h2>
+        <h2 className="text-sm text-neutral-400">1 · Whose haircut?</h2>
         <div className="grid grid-cols-2 gap-3">
           <button className={card(audience === "self")} onClick={() => setAudience("self")}>
-            <p className="font-semibold">My own</p>
-            <p className="text-sm text-neutral-400">I cut it myself</p>
+            <p className="font-semibold">My own</p><p className="text-sm text-neutral-400">I cut it myself</p>
           </button>
           <button className={card(audience === "barber")} onClick={() => setAudience("barber")}>
-            <p className="font-semibold">A client&apos;s</p>
-            <p className="text-sm text-neutral-400">I&apos;m a barber or stylist</p>
+            <p className="font-semibold">A client&apos;s</p><p className="text-sm text-neutral-400">I&apos;m a barber or stylist</p>
           </button>
         </div>
         {audience === "barber" && (
@@ -68,36 +87,47 @@ export default function NewCheck() {
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm text-neutral-400">What should it be?</h2>
-        <div className="flex flex-wrap gap-2">
-          {STYLES.map((s) => <button key={s.key} className={pill(style === s.key)} onClick={() => setStyle(s.key)}>{s.name}</button>)}
+        <h2 className="text-sm text-neutral-400">2 · What should the AI judge?</h2>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {(Object.keys(FOCUS) as FocusKey[]).map((k) => (
+            <button key={k} className={card(focus === k)} onClick={() => setFocus(k)}>
+              <p className="font-semibold">{FOCUS[k].label}</p>
+              <p className="text-xs text-neutral-400">{FOCUS[k].desc}</p>
+            </button>
+          ))}
         </div>
-        <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-sm text-neutral-500">Back neckline:</span>
-          {NECKLINES.map((n) => <button key={n.key} className={pill(neckline === n.key)} onClick={() => setNeckline(n.key)}>{n.name}</button>)}
-        </div>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-sm text-neutral-400">3 · What is the cut supposed to be?</h2>
+        <Row label="Type" opts={CUT_TYPES} value={cutType} set={setCutType} />
+        {isClipper && (
+          <>
+            <Row label="Height" opts={HEIGHTS} value={height} set={setHeight} />
+            <Row label="Compression" opts={COMPRESSIONS} value={compression} set={setCompression} />
+            <Row label="Bottom" opts={FINISHES} value={finish} set={setFinish} />
+          </>
+        )}
+        <Row label="Back neckline" opts={NECKLINES} value={neckline} set={setNeckline} />
+        <label className="block space-y-1">
+          <span className="text-xs text-neutral-500">Notes (optional)</span>
+          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
+            placeholder="e.g. #0.5 to #2, keep it stretched, client has a cowlick at the crown"
+            className="w-full rounded-xl border border-neutral-800 bg-neutral-950 p-3" />
+        </label>
       </section>
 
       <section className="space-y-2">
-        <h2 className="text-sm text-neutral-400">How do you want to check it?</h2>
+        <h2 className="text-sm text-neutral-400">4 · How?</h2>
         <div className="grid grid-cols-2 gap-3">
-          <button className={card(method === "live")} onClick={() => setMethod("live")}>
-            <p className="font-semibold">Live scan</p>
-            <p className="text-sm text-neutral-400">The AI guides you around the head and asks for the angles it needs</p>
-          </button>
           <button className={card(method === "upload")} onClick={() => setMethod("upload")}>
-            <p className="font-semibold">Upload</p>
-            <p className="text-sm text-neutral-400">Photos or a video you already took</p>
+            <p className="font-semibold">Upload</p><p className="text-sm text-neutral-400">Photos or a video</p>
+          </button>
+          <button className={card(method === "live")} onClick={() => setMethod("live")}>
+            <p className="font-semibold">Live scan</p><p className="text-sm text-neutral-400">The AI guides the angles</p>
           </button>
         </div>
       </section>
-
-      <label className="block space-y-1">
-        <span className="text-sm text-neutral-400">Anything the AI should know? (optional)</span>
-        <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2}
-          placeholder="e.g. #1 to #3 blend, cowlick at the crown"
-          className="w-full rounded-xl border border-neutral-800 bg-neutral-950 p-3" />
-      </label>
 
       <button onClick={create} disabled={busy || !canStart}
         className="w-full rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black disabled:opacity-40">

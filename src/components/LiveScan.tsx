@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { uploadFrames, toJpeg, postJSON } from "@/lib/upload";
 import type { CheckReport, GuideReply } from "@/lib/ai";
+import { FOCUS, type FocusKey } from "@/lib/spec";
 
 // Guided live scan.
 // Round 1: the app talks the person around the head and grabs a frame per
@@ -10,21 +11,13 @@ import type { CheckReport, GuideReply } from "@/lib/ai";
 // specific extra angles ("tilt your head down so I can see the nape").
 // The app speaks those requests, captures them, and asks again (max 3 rounds).
 
-const SELF_PASS = [
-  "Face the camera", "Turn slowly to your left", "Keep turning, left side to the camera",
-  "Back of your head to the camera", "Keep turning", "Right side to the camera",
-  "Tilt your head down", "Face the camera again",
-];
-const BARBER_PASS = [
-  "Front of the head", "Their left side", "Back left corner", "Straight back",
-  "Nape, head tilted down", "Back right corner", "Their right side", "Front line-up",
-];
 const GAP_MS = 1800;
 
 type Props = {
   sessionId: string;
   userId: string;
   audience: "self" | "barber";
+  focus: FocusKey;
   onDone: (report: CheckReport) => void;
   onNoCredits: () => void;
 };
@@ -42,7 +35,7 @@ function speak(text: string) {
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function LiveScan({ sessionId, userId, audience, onDone, onNoCredits }: Props) {
+export default function LiveScan({ sessionId, userId, audience, focus, onDone, onNoCredits }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const front = audience === "self"; // self: selfie camera; barber: back camera at the client
@@ -109,7 +102,7 @@ export default function LiveScan({ sessionId, userId, audience, onDone, onNoCred
 
     const scanIds: string[] = [];
     try {
-      let frames = await capture(front ? SELF_PASS : BARBER_PASS, GAP_MS);
+      let frames = await capture(front ? FOCUS[focus].selfPass : FOCUS[focus].barberPass, GAP_MS);
       for (let r = 1; r <= 3; r++) {
         setRound(r);
         setPhase("thinking");
@@ -170,8 +163,8 @@ export default function LiveScan({ sessionId, userId, audience, onDone, onNoCred
       </button>
       <p className="text-xs text-neutral-500">
         {front
-          ? "Prop the phone at head height, 2–3 feet away, light in front of you. Turn slowly when the app tells you to. Hair dry."
-          : "Hold the phone 2–3 feet from the client's head, good light, hair dry. Move to each angle when the app calls it out."}
+          ? `Prop the phone at head height, 2–3 feet away, good light. The app will only look at: ${FOCUS[focus].zones}. Hair dry.`
+          : `Hold the phone 2–3 feet from the client's head, good light, hair dry. Covering: ${FOCUS[focus].zones}.`}
       </p>
     </div>
   );

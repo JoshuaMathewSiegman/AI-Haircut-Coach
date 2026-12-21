@@ -3,7 +3,7 @@ import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadFrames } from "@/lib/frames";
 import { guidedCheck, gradeUpload } from "@/lib/ai";
-import { getStyle, getNeckline } from "@/lib/styles";
+import { FOCUS, type Target, type FocusKey } from "@/lib/spec";
 
 export const maxDuration = 60;
 const MAX_ROUNDS = 3;   // guided scan: first pass + up to 2 follow-up rounds
@@ -28,9 +28,11 @@ export async function POST(req: Request) {
   if (!session || !scans?.length) return NextResponse.json({ error: "Not found" }, { status: 404 });
   if ((profile?.credits ?? 0) < 1) return NextResponse.json({ error: "no_credits" }, { status: 402 });
 
-  const style = getStyle(session.target_style);
-  const neckline = getNeckline(session.neckline);
-  if (!style || !neckline) return NextResponse.json({ error: "Unknown style" }, { status: 400 });
+  if (!(session.focus in FOCUS)) return NextResponse.json({ error: "Unknown focus" }, { status: 400 });
+  const target: Target = {
+    focus: session.focus as FocusKey, cut_type: session.cut_type, height: session.height,
+    compression: session.compression, finish: session.finish, neckline: session.neckline, notes: session.notes,
+  };
 
   // Keep the first pass and the newest follow-up angles if there are too many.
   const paths = scans.flatMap((s) => s.frame_paths as string[]);
@@ -38,11 +40,10 @@ export async function POST(req: Request) {
   const frames = await loadFrames(supabase, chosen);
   if (frames.length < 2) return NextResponse.json({ error: "Not enough photos. Add at least 2." }, { status: 400 });
 
-  const necklineText = `${neckline.name} — ${neckline.standard}`;
   try {
     let report;
     if (session.method === "live") {
-      const reply = await guidedCheck(frames, style, necklineText, session.notes, round, MAX_ROUNDS);
+      const reply = await guidedCheck(frames, target, round, MAX_ROUNDS);
       if (reply.status === "need_more") {
         await admin.from("ai_results").insert({
           session_id: sessionId, user_id: user.id, scan_id: scans.at(-1)!.id, kind: "guide", result: reply,
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
       }
       report = reply.report;
     } else {
-      report = await gradeUpload(frames, style, necklineText, session.notes);
+      report = await gradeUpload(frames, target);
     }
 
     await admin.from("ai_results").insert({
@@ -62,6 +63,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ status: "done", report });
   } catch (e) {
     console.error(e);
-    return NextResponse.json({ error: "The AI couldn't read these photos. Try brighter light and hold still." }, { status: 502 });
+    const detail = e instanceof Error ? e.message.slice(0, 160) : "unknown";
+    return NextResponse.json({ error: `The AI check failed (${detail}). Try again; if it repeats, send Josh a screenshot.` }, { status: 502 });
   }
 }

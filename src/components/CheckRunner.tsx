@@ -6,10 +6,11 @@ import LiveScan from "./LiveScan";
 import UploadCheck from "./UploadCheck";
 import BuyButton from "./BuyButton";
 import { postJSON } from "@/lib/upload";
+import type { FocusKey } from "@/lib/spec";
 
 // Runs a check (live or upload) and refreshes the page to show the saved report.
 export default function CheckRunner(p: {
-  sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; hasReport: boolean;
+  sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; focus: FocusKey; hasReport: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(!p.hasReport);
@@ -48,8 +49,8 @@ export default function CheckRunner(p: {
             ))}
           </div>
           {method === "live"
-            ? <LiveScan sessionId={p.sessionId} userId={p.userId} audience={p.audience} onDone={done} onNoCredits={() => setNoCredits(true)} />
-            : <UploadCheck sessionId={p.sessionId} userId={p.userId} onDone={done} onNoCredits={() => setNoCredits(true)} />}
+            ? <LiveScan sessionId={p.sessionId} userId={p.userId} audience={p.audience} focus={p.focus} onDone={done} onNoCredits={() => setNoCredits(true)} />
+            : <UploadCheck sessionId={p.sessionId} userId={p.userId} focus={p.focus} onDone={done} onNoCredits={() => setNoCredits(true)} />}
         </>
       ) : (
         <button onClick={() => setOpen(true)}

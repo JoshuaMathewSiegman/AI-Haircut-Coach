@@ -6,51 +6,62 @@ const SEVERITY: Record<string, string> = {
   low: "bg-neutral-700/60 text-neutral-300",
 };
 const ISSUE: Record<string, string> = {
-  dark_spot: "Dark spot", line_in_fade: "Line in fade", long_hair: "Long hair", uneven_neckline: "Neckline",
-  lineup: "Line-up", scissor_work: "Scissor work", asymmetry: "Uneven sides", other: "Other",
-};
-const ZONE: Record<string, string> = {
-  top: "Top", crown: "Crown", left_side: "Left side", right_side: "Right side",
-  back: "Back", nape: "Nape", front_lineup: "Front",
+  dark_spot: "Dark spot", line_in_fade: "Line in fade", long_hair: "Long hair", uneven_height: "Uneven height",
+  neckline: "Neckline", lineup: "Line-up", scissor_work: "Scissor work", asymmetry: "Uneven sides", other: "Other",
 };
 
-// The graded report: overall score, five part scores, flags with locations and fixes.
-export default function Report({ report, necklineName }: { report: CheckReport; necklineName: string }) {
-  const s = report.scores;
-  const parts = [
-    ["Fade", s.fade], [necklineName, s.neckline], ["Line-up", s.lineup],
-    ["Scissor work", s.scissor_work], ["Symmetry", s.symmetry],
-  ] as const;
-  const color = report.overall_score >= 90 ? "bg-green-500 text-black"
-    : report.overall_score >= 70 ? "bg-amber-400 text-black" : "bg-red-500 text-white";
+const scoreColor = (n: number) => (n >= 8 ? "bg-green-500" : n >= 6 ? "bg-amber-400" : "bg-red-500");
+
+// The graded report: overall score, what the AI sees vs the target,
+// a bar per category, then flags with locations and fixes.
+export default function Report({ report }: { report: CheckReport }) {
+  const overall = report.overall_score;
+  const ring = overall >= 90 ? "bg-green-500 text-black" : overall >= 70 ? "bg-amber-400 text-black" : "bg-red-500 text-white";
+  const o = report.observed;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-neutral-800 p-5">
+    <div className="space-y-5 rounded-2xl border border-neutral-800 p-5">
       <div className="flex items-center gap-4">
-        <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-full text-xl font-bold ${color}`}>
-          {report.overall_score}
-        </div>
+        <div className={`grid h-16 w-16 shrink-0 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
         <p className="flex-1">{report.verdict}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-5">
-        {parts.map(([k, v]) => (
-          <div key={k} className="rounded-lg bg-neutral-900 p-2">
-            <p className="text-neutral-500">{k}</p>
-            <p className="text-lg font-semibold">{v?.score ?? "–"}/10</p>
-            <p className="text-xs text-neutral-400">{v?.notes}</p>
+      {o && (
+        <div className="rounded-xl bg-neutral-900 p-3 text-sm">
+          <p className="mb-1 text-neutral-500">What the AI sees</p>
+          <p>
+            {[o.height, o.compression, o.cut_type].filter(Boolean).join(" · ")}
+            {o.finish ? ` · ${o.finish} bottom` : ""}{o.neckline ? ` · ${o.neckline} neckline` : ""}
+          </p>
+          <p className={`mt-1 ${o.matches_target ? "text-green-400" : "text-amber-300"}`}>
+            {o.matches_target ? "✓ Matches what you asked for" : "≠ Different from what you asked for"}
+            {o.notes ? ` — ${o.notes}` : ""}
+          </p>
+        </div>
+      )}
+
+      <div className="space-y-3">
+        {report.categories?.map((c) => (
+          <div key={c.key}>
+            <div className="flex justify-between text-sm">
+              <span className="font-medium">{c.name}</span>
+              <span className="text-neutral-400">{c.score}/10</span>
+            </div>
+            <div className="mt-1 h-2 rounded-full bg-neutral-800">
+              <div className={`h-2 rounded-full ${scoreColor(c.score)}`} style={{ width: `${Math.max(4, c.score * 10)}%` }} />
+            </div>
+            <p className="mt-1 text-xs text-neutral-400">{c.notes}</p>
           </div>
         ))}
       </div>
 
-      {report.flags.length > 0 ? (
+      {report.flags?.length > 0 ? (
         <ul className="space-y-2">
           {report.flags.map((f, i) => (
             <li key={i} className="rounded-xl border border-neutral-800 p-3 text-sm">
               <span className={`mr-2 rounded px-1.5 py-0.5 text-xs ${SEVERITY[f.severity] ?? SEVERITY.low}`}>
                 {ISSUE[f.issue] ?? f.issue}
               </span>
-              <span className="mr-2 text-xs text-neutral-500">{ZONE[f.zone] ?? f.zone}</span>
               <span className="font-medium">{f.where}</span>
               <p className="mt-1 text-neutral-400">Fix: {f.fix}</p>
             </li>

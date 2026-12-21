@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getUser } from "@/lib/supabase/server";
-import { getStyle } from "@/lib/styles";
+import { FOCUS, targetLabel, type FocusKey } from "@/lib/spec";
 import BuyButton from "@/components/BuyButton";
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
@@ -22,9 +22,9 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
       <Link href={`/check/${s.id}`}
         className="flex items-center justify-between rounded-xl border border-neutral-800 px-4 py-3 hover:border-neutral-600">
         <span>
-          <span className="font-medium">{s.client_name ?? getStyle(s.target_style)?.name}</span>
+          <span className="font-medium capitalize">{s.client_name ?? (targetLabel(s) || "Haircut")}</span>
           <span className="ml-2 text-sm text-neutral-500">
-            {s.client_name ? `${getStyle(s.target_style)?.name} · ` : ""}{new Date(s.created_at).toLocaleDateString()}
+            {FOCUS[s.focus as FocusKey]?.label ?? ""} · {new Date(s.created_at).toLocaleDateString()}
           </span>
         </span>
         <span className={`text-sm font-semibold ${s.score == null ? "text-neutral-500" : s.score >= 90 ? "text-green-400" : "text-amber-400"}`}>

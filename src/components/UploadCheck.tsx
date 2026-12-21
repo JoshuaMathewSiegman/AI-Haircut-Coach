@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { uploadFrames, toJpeg, postJSON } from "@/lib/upload";
 import type { CheckReport } from "@/lib/ai";
+import { FOCUS, type FocusKey } from "@/lib/spec";
 
 // Upload mode: pick photos and/or a video. Videos are turned into still frames
 // right on the phone (so we never upload huge files), then everything is graded.
@@ -40,11 +41,12 @@ async function videoToFrames(file: File, count: number) {
 type Props = {
   sessionId: string;
   userId: string;
+  focus: FocusKey;
   onDone: (report: CheckReport) => void;
   onNoCredits: () => void;
 };
 
-export default function UploadCheck({ sessionId, userId, onDone, onNoCredits }: Props) {
+export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCredits }: Props) {
   const [frames, setFrames] = useState<string[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -90,7 +92,7 @@ export default function UploadCheck({ sessionId, userId, onDone, onNoCredits }: 
           onChange={(e) => { addFiles(e.target.files); e.target.value = ""; }} />
         <span className="font-semibold">Add photos or a video</span>
         <span className="mt-1 text-sm text-neutral-400">
-          Back, both back corners, both sides, nape and front. A slow 360 video works too.
+          {FOCUS[focus].uploadHint} A short video works too.
         </span>
       </label>
 
