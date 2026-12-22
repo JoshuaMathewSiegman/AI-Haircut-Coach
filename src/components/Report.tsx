@@ -95,9 +95,12 @@ function MarkedPhoto({ url, marks, active, onPick }: {
             const dim = active !== null && active !== n;
             return (
               <g key={n} opacity={dim ? 0.25 : 1} onClick={() => onPick(n)} style={{ cursor: "pointer" }}>
+                {/* dark outline under each mark so it stays visible on light or busy photos */}
+                <ellipse cx={cx} cy={cy} rx={w / 2 + sw} ry={h / 2 + sw} fill="none" stroke="#000" strokeOpacity={0.55} strokeWidth={sw * 2.2} />
                 <ellipse cx={cx} cy={cy} rx={w / 2 + sw} ry={h / 2 + sw} fill="none" stroke={color} strokeWidth={sw} />
+                <line x1={ax} y1={ay} x2={tx} y2={ty} stroke="#000" strokeOpacity={0.55} strokeWidth={sw * 2.2} />
                 <line x1={ax} y1={ay} x2={tx} y2={ty} stroke={color} strokeWidth={sw} markerEnd={`url(#head-${sev})`} />
-                <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.h / 2} fill={color} />
+                <rect x={label.x} y={label.y} width={label.w} height={label.h} rx={label.h / 2} fill={color} stroke="#000" strokeOpacity={0.35} strokeWidth={sw * 0.8} />
                 <text x={label.x + fs / 2} y={label.y + label.h * 0.68} fontSize={fs} fontWeight="700" fill="#000">{label.text}</text>
               </g>
             );
