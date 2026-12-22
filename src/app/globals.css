@@ -51,15 +51,9 @@ h1, h2, h3 { font-family: var(--font-display); }
 h1 { letter-spacing: -0.03em; }
 .font-display { font-family: var(--font-display); }
 
-/* Gentle entrance for cards and panels */
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-main > div > *, main section { animation: rise 0.45s ease both; }
-main > div > *:nth-child(2) { animation-delay: 0.05s; }
-main > div > *:nth-child(3) { animation-delay: 0.1s; }
-main > div > *:nth-child(4) { animation-delay: 0.15s; }
 .fade-in { animation: fade 0.4s ease both; }
-@media (prefers-reduced-motion: reduce) { main > div > *, main section, .fade-in { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
 
 /* Glass tab bar */
 .bottom-nav {
@@ -70,22 +64,16 @@ main > div > *:nth-child(4) { animation-delay: 0.15s; }
 }
 
 /* Glass cards and panels.
-   Built from solid layered gradients rather than backdrop blur: iPhone full-page screenshots and
-   PDFs draw blurred see-through panels as plain white, which made text unreadable. Solid layers look
-   the same on screen and stay dark everywhere. */
+   Plain, solid colors on purpose: no transparency, gradients, blur or fade-in. iPhone full-page
+   screenshots (which are saved as PDFs) drop or whiten anything fancier behind text, which made
+   light text sit on white. Solid panels look the same on screen and stay dark in every capture. */
 .rounded-2xl.border, .rounded-xl.border {
   background-color: #111116;
-  background-image:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 45%),
-    radial-gradient(120% 80% at 100% 0%, rgba(245, 158, 11, 0.06), transparent 60%);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 30px -12px rgba(0, 0, 0, 0.7);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 10px 30px -12px rgba(0, 0, 0, 0.7);
 }
 .border-neutral-800 { border-color: var(--glass-border) !important; }
 .border-neutral-700 { border-color: rgba(255, 255, 255, 0.16) !important; }
-.bg-neutral-900 {
-  background-color: #1b1b21 !important;
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent);
-}
+.bg-neutral-900 { background-color: #1b1b21 !important; }
 .bg-neutral-950 { background-color: #0c0c10 !important; }
 input.bg-neutral-950, textarea.bg-neutral-950, select.bg-neutral-950 { border-color: var(--glass-border); color: var(--foreground); }
 input:focus, textarea:focus, select:focus { outline: none; border-color: rgba(252, 211, 77, 0.6) !important; box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.15); }
@@ -116,9 +104,23 @@ button:active:not(:disabled), a:active { transform: scale(0.98); }
 
 /* Screenshots, PDFs and printing: no see-through layers at all, so every word stays readable. */
 @media print {
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { background: #07070a !important; }
   .app-header, .bottom-nav { background: #0b0b0f !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-  html, body { background: #07070a !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .rounded-2xl.border, .rounded-xl.border { background: #111116 !important; }
+  .bg-neutral-900 { background: #1b1b21 !important; }
+  .ambient { display: none; }
 }
 
 /* Readability: lift the dimmest grey text a little on the dark background. */
 .text-neutral-500 { color: #8e8e96 !important; }
+
+/* Tinted panels and badges as solid colors (same look, nothing see-through behind text). */
+.bg-amber-400\/10 { background-color: #241c0e !important; }
+.bg-green-950\/40 { background-color: #0b2016 !important; }
+.bg-neutral-500\/20 { background-color: #26262c !important; }
+.bg-red-500\/20 { background-color: #3a1618 !important; }
+.bg-sky-500\/20 { background-color: #0f2738 !important; }
+.bg-amber-950 { background-color: #2b1d07 !important; }
+.bg-green-950 { background-color: #062014 !important; }
+.bg-red-950 { background-color: #2c0b0b !important; }
