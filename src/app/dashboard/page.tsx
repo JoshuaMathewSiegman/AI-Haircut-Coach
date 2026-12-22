@@ -4,6 +4,7 @@ import { getUser } from "@/lib/supabase/server";
 import { FOCUS, targetLabel, type FocusKey } from "@/lib/spec";
 import BuyButton from "@/components/BuyButton";
 import CancelPlan from "@/components/CancelPlan";
+import SignOutButton from "@/components/SignOutButton";
 
 export default async function Dashboard({ searchParams }: PageProps<"/dashboard">) {
   const { supabase, user } = await getUser();
@@ -90,6 +91,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         <p className="mb-3 text-xs text-neutral-500">Checks you haven&apos;t saved or discarded yet.</p>
         {drafts.length ? <ul className="space-y-2">{drafts.map(row)}</ul> : <p className="text-sm text-neutral-500">None.</p>}
       </section>
+      <SignOutButton className="w-full" />
     </div>
   );
 }

@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import SignOutButton from "@/components/SignOutButton";
 
 // Public barber page settings: username, name, city, bio, and the public switch.
 export default function ProfilePage() {
@@ -73,6 +74,9 @@ export default function ProfilePage() {
       {form.is_public && form.handle && (
         <Link href={`/b/${form.handle}`} className="block text-center text-sm text-amber-400">View my public page →</Link>
       )}
+      <div className="border-t border-neutral-800 pt-5">
+        <SignOutButton className="w-full" />
+      </div>
     </div>
   );
 }
