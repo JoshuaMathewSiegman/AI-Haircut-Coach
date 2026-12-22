@@ -7,8 +7,8 @@ import { hasUnlimited } from "@/lib/plan";
 import { UNLIMITED } from "@/lib/pricing";
 import { FOCUS, type Target, type FocusKey } from "@/lib/spec";
 
-export const maxDuration = 60;
-const MAX_ROUNDS = 3;   // guided scan: first pass + up to 2 follow-up rounds
+export const maxDuration = 300; // vision grading of many photos can take over a minute
+const MAX_ROUNDS = 2;   // guided scan: first pass + at most one round of extra angles
 const MAX_FRAMES = 14;  // cap what we send to the AI (cost + speed)
 
 // POST { sessionId, scanIds: string[], round }

@@ -122,7 +122,7 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
       const res = await postJSON("/api/check", { sessionId, scanIds: [scanId], round: 1 });
       setBusy(null);
       if (res.status === 402) return onNoCredits();
-      if (!res.ok) return setError(res.data.error ?? "Check failed");
+      if (!res.ok) return setError(res.data.error ?? (res.status === 504 ? "The AI took too long. Try again with fewer photos." : `Check failed (error ${res.status}). Try again.`));
       onDone(res.data.report);
     } catch (e) {
       setBusy(null);

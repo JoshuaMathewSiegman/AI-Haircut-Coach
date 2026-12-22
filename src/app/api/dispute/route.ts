@@ -5,7 +5,7 @@ import { loadFrames } from "@/lib/frames";
 import { regradeWithContext, type CheckReport, type Correction } from "@/lib/ai";
 import { FOCUS, type FocusKey, type Target } from "@/lib/spec";
 
-export const maxDuration = 60;
+export const maxDuration = 300; // vision grading of many photos can take over a minute
 
 // POST { sessionId, resultId, reason?, corrections?: [{ n, reason, note? }] }
 // Free: the AI re-grades the same photos with the barber's corrections.

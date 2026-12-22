@@ -6,6 +6,8 @@ import { CATEGORIES, FOCUS, categoriesFor, describeTarget, getStep, type Target 
 let client: OpenAI | null = null;
 const openai = () => (client ??= new OpenAI());
 const MODEL = process.env.OPENAI_MODEL || "gpt-5.5";
+// How long the model "thinks". Low keeps a check well under a minute; set OPENAI_REASONING=medium for deeper grading.
+const EFFORT = (process.env.OPENAI_REASONING || "low") as "low" | "medium" | "high";
 
 export type Flag = {
   zone: string;
@@ -197,6 +199,7 @@ async function ask<T>(prompt: string, frames: string[]) {
     instructions: SYSTEM,
     input: [{ role: "user", content: [{ type: "input_text", text: prompt }, ...images(frames)] }],
     text: { format: { type: "json_object" } },
+    reasoning: { effort: EFFORT },
   });
   return parse<T>(res.output_text);
 }
@@ -212,7 +215,8 @@ This is round ${round} of a guided scan; frames are in capture order.
 ${canAsk
     ? `First decide: can you confidently judge everything above from these frames, including a fair left-vs-right
 comparison? If part of ${b.focus.zones} is missing, blurry, too dark, or hair is lying flat over a possible problem,
-ask for up to 3 specific new angles inside that area only. Instructions must be short and easy to say out loud,
+ask for up to 2 specific new angles inside that area only. Only ask if it truly matters: if you can judge
+reasonably well, grade now (note anything unclear in not_visible). Instructions must be short and easy to say out loud,
 e.g. "Tilt your head down so I can see the nape", "Turn so your left side faces the camera, same distance as before".
 Reply json: {"status": "need_more", "reason": string, "requests": [{"instruction": string, "zone": string}]}
 Otherwise reply json: {"status": "done", "report": ${b.shape}}`

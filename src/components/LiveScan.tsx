@@ -83,7 +83,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
   function grab() {
     const v = videoRef.current!;
     // Save frames the way the person sees themselves (mirrored for selfie mode).
-    return toJpeg(v, v.videoWidth, v.videoHeight, 1024, front);
+    return toJpeg(v, v.videoWidth, v.videoHeight, 900, front);
   }
 
   async function capture(prompts: string[], gap: number, perPrompt = 1) {
@@ -111,7 +111,7 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
     const scanIds: string[] = [];
     try {
       let frames = await capture(self ? FOCUS[focus].selfPass : FOCUS[focus].barberPass, GAP_MS);
-      for (let r = 1; r <= 3; r++) {
+      for (let r = 1; r <= 2; r++) {
         setRound(r);
         setPhase("thinking");
         setCaption(r === 1 ? "Looking at your haircut…" : "Checking those angles…");
@@ -119,7 +119,11 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
 
         const res = await postJSON("/api/check", { sessionId, scanIds, round: r });
         if (res.status === 402) { onNoCredits(); setPhase("idle"); return; }
-        if (!res.ok) throw new Error(res.data.error ?? "Check failed");
+        if (!res.ok) {
+          throw new Error(res.data.error ?? (res.status === 504
+            ? "The AI took too long. Try again, or use Photos / video for a quicker check."
+            : `Check failed (error ${res.status}). Try again.`));
+        }
 
         const reply = res.data as GuideReply;
         if (reply.status === "done") {
