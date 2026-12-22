@@ -9,16 +9,21 @@
 
 ## 1. The problem
 
-A haircut is judged from angles the person holding the clippers often can't see.
+A haircut is judged from angles the person holding the clippers often can't see, and even when
+they can see it, the eye and the camera see it differently. The eye looks at the cut up close, from
+one angle at a time, and fills in what it expects to see. A camera sees it the way everyone else
+will: from a fresh perspective, at a distance, with every line, dark spot and uneven edge showing.
+That's why a cut can look clean in the chair and different in a photo.
 
-**People who cut their own hair** can't see the back of their head. Dark spots, a line where two guard
-lengths meet, a crooked box-up, or one side sitting higher than the other are easy to miss in a bathroom
-mirror and obvious to everyone else. Tutorials teach the steps, but nothing tells you *after* you cut
-what you actually got wrong and how to fix it.
+**People who cut their own hair** can't see the back of their head at all. Dark spots, a line where
+two guard lengths meet, a crooked box-up, or one side sitting higher than the other are easy to miss
+in a bathroom mirror and obvious to everyone else. Tutorials teach the steps, but nothing tells you
+*after* you cut what you actually got wrong and how to fix it.
 
-**Barbers and stylists**, especially newer ones, have the same blind spot at the end of a long day:
-a quick, honest second look before the client leaves the chair is valuable, and so is a record of
-their work for each client.
+**Barbers and stylists** see the cut every day from the chair, but not from the camera's perspective.
+The camera gives them a new angle on their own work, and the AI turns it into a clear list of every
+adjustment that would make the cut perfect, in seconds. It also keeps a record of their work for
+each client.
 
 I run a mobile barbering business (Siggy Fades), so I see both sides: clients who tried to fix their
 own fade, and the details barbers check on every cut.
