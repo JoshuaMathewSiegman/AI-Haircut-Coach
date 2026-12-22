@@ -18,6 +18,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
+        <div className="ambient" aria-hidden><span className="a1" /><span className="a2" /><span className="a3" /><span className="a4" /></div>
         <header className="app-header pt-[env(safe-area-inset-top)]">
           <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
             <Link href="/dashboard" className="flex items-center gap-2 font-display font-semibold tracking-tight">
