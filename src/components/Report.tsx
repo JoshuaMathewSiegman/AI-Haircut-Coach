@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { MapPin, Scissors, Info } from "lucide-react";
 import type { CheckReport, Flag } from "@/lib/ai";
 
 // Quick view first: score, then the photos with an arrow + short label pointing
@@ -127,6 +128,23 @@ const REASONS = [
   "Wrong spot or wrong side",
 ];
 
+// Score counts up when the report appears.
+function CountUp({ to }: { to: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / 900);
+      setN(Math.round(to * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return <>{n}</>;
+}
+
 export default function Report({ report, photoUrls = [], correct }: {
   report: CheckReport; photoUrls?: string[];
   correct?: { sessionId: string; resultId: string }; // set = this grade can be corrected point by point
@@ -183,9 +201,9 @@ export default function Report({ report, photoUrls = [], correct }: {
           <span className="font-semibold">{f.what || f.label || ISSUE[f.issue]}</span>
           <span className={`ml-auto shrink-0 rounded px-1.5 py-0.5 text-[10px] ${k.cls}`}>{k.text}</span>
         </div>
-        <p className="mt-1 text-neutral-400">📍 {f.where}</p>
-        <p className="mt-1">✂️ {f.fix}</p>
-        {f.why && <p className="mt-1 text-neutral-400">Why: {f.why}</p>}
+        <p className="mt-1 flex gap-1.5 text-neutral-400"><MapPin size={15} className="mt-0.5 shrink-0" />{f.where}</p>
+        <p className="mt-1 flex gap-1.5"><Scissors size={15} className="mt-0.5 shrink-0 text-amber-300" />{f.fix}</p>
+        {f.why && <p className="mt-1 flex gap-1.5 text-neutral-400"><Info size={15} className="mt-0.5 shrink-0" />{f.why}</p>}
         {f.kind === "preference" && f.preference_note && <p className="mt-1 text-sky-300">Fine to leave if: {f.preference_note}</p>}
 
         {correct && (
@@ -228,7 +246,7 @@ export default function Report({ report, photoUrls = [], correct }: {
       ) : (
         <div className="flex items-center gap-3">
           <div className="shrink-0 text-center">
-            <div className={`grid h-14 w-14 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
+            <div className={`grid h-14 w-14 place-items-center rounded-full font-display text-xl font-bold ${ring}`}><CountUp to={overall} /></div>
             <p className="mt-1 text-[10px] leading-tight text-neutral-500">a guide,<br />not the goal</p>
           </div>
           <p className="flex-1 text-sm">{report.verdict}</p>
@@ -266,8 +284,8 @@ export default function Report({ report, photoUrls = [], correct }: {
                 <div className="flex-1">
                   <p className="font-semibold">{p.step} {Number(p.points) > 0 && <span className="text-xs font-normal text-green-400">+{p.points}</span>}
                     {p.kind === "preference" && <span className="ml-2 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">Style choice</span>}</p>
-                  <p className="text-neutral-400">📍 {p.where}</p>
-                  <p>✂️ {p.how}</p>
+                  <p className="flex gap-1.5 text-neutral-400"><MapPin size={15} className="mt-0.5 shrink-0" />{p.where}</p>
+                  <p className="flex gap-1.5"><Scissors size={15} className="mt-0.5 shrink-0 text-amber-300" />{p.how}</p>
                   {p.kind === "preference" && p.preference_note && <p className="text-sky-300">Fine to skip if: {p.preference_note}</p>}
                 </div>
               </li>

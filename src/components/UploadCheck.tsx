@@ -4,6 +4,7 @@ import { useState } from "react";
 import { uploadFrames, toJpeg, postJSON } from "@/lib/upload";
 import type { CheckReport } from "@/lib/ai";
 import { FOCUS, type FocusKey } from "@/lib/spec";
+import Thinking from "./Thinking";
 
 // Upload mode: pick photos and/or a video. Videos are turned into still frames
 // right on the phone (so we never upload huge files), then everything is graded.
@@ -163,7 +164,7 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
       )}
       <p className="text-xs text-neutral-500">{frames.length}/{MAX_FRAMES} images</p>
 
-      {busy && <p className="text-sm text-amber-300">{busy}</p>}
+      {busy && (busy.startsWith("The AI") ? <Thinking /> : <p className="text-sm text-amber-300">{busy}</p>)}
       {error && <p className="rounded-lg bg-red-950 p-3 text-sm text-red-200">{error}</p>}
 
       <button onClick={submit} disabled={frames.length < 1 || !!busy}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { uploadFrames, toJpeg, postJSON } from "@/lib/upload";
 import type { CheckReport, GuideReply } from "@/lib/ai";
 import { FOCUS, type FocusKey } from "@/lib/spec";
+import Thinking from "./Thinking";
 
 // Guided live scan.
 // The app talks the person (or the barber) around the head, shows a big arrow
@@ -291,6 +292,8 @@ export default function LiveScan({ sessionId, userId, audience, focus, onDone, o
         )}
         {!ready && !error && <div className="absolute inset-0 grid place-items-center text-neutral-400">Starting camera…</div>}
       </div>
+
+      {phase === "thinking" && <Thinking label={round > 1 ? "Checking those angles" : undefined} />}
 
       {shots.length > 0 && phase !== "review" && (
         <div className="flex gap-1 overflow-x-auto">
