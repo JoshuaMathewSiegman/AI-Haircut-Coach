@@ -156,5 +156,7 @@ the AI marked something as off that I knew was fine. So the app is designed arou
    expensive today.
 4. **Booking from public pages.** A "book this barber" button on public barber pages and in Find a
    Barber, with the app earning a small fee per booking.
-5. **Multi-camera mirror setup.** A tri-fold mirror or a second phone, so people cutting their own hair
-   get a true live view of the back while they cut.
+5. **A smart tri-fold mirror.** A large tri-fold mirror with cameras built in at the angles that matter
+   (back, both sides, the nape) and built-in even lighting, with the whole app and AI check running inside
+   it. You cut, glance at the mirror, and it shows the back of your head with the adjustments marked,
+   with no phone to prop up and no lighting to fix. It also becomes a premium product for barbershops.

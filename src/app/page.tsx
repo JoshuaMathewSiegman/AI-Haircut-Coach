@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Camera, ScanEye, Scissors } from "lucide-react";
 import { getUser } from "@/lib/supabase/server";
 import SignInButton from "@/components/SignInButton";
 
@@ -10,8 +12,18 @@ const CHECKS = [
   ["Symmetry", "Left side vs right side, the thing you can't see yourself."],
 ];
 
-export default async function Home() {
+const HOW = [
+  { Icon: Camera, t: "Show it the cut", d: "Take a few photos, a short video, or let the live scan guide you around the head." },
+  { Icon: ScanEye, t: "The AI sees what you can't", d: "Your eye sees the cut up close. The camera sees it the way everyone else will." },
+  { Icon: Scissors, t: "Fix it, step by step", d: "Arrows on the photo show every adjustment, with the guard and motion to fix it." },
+];
+
+// Signed-in people go straight to their home screen; the landing page is for
+// new visitors (and stays reachable from Home → "How it works").
+export default async function Home({ searchParams }: PageProps<"/">) {
   const { user } = await getUser();
+  const sp = await searchParams;
+  if (user && sp.about === undefined) redirect("/dashboard");
   return (
     <div className="space-y-12 py-6">
       <section className="space-y-5">
@@ -22,11 +34,27 @@ export default async function Home() {
           tells you exactly where the dark spots, lines and uneven edges are, and how to fix them.
         </p>
         {user ? (
-          <Link href="/dashboard" className="inline-block rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">Go to my checks →</Link>
+          <Link href="/dashboard" className="inline-block rounded-xl bg-amber-400 px-5 py-3 font-semibold text-black">Back to my home →</Link>
         ) : (
           <SignInButton />
         )}
         <p className="text-sm text-neutral-500">5 free checks. Then $0.99 a check (5 for $4.99) or unlimited for $8.99/month.</p>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-xl font-semibold">How it works</h2>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {HOW.map(({ Icon, t, d }, i) => (
+            <div key={t} className="rounded-2xl border border-neutral-800 p-5">
+              <div className="mb-3 flex items-center gap-2">
+                <span className="grid h-9 w-9 place-items-center rounded-full bg-amber-400 text-black"><Icon size={18} /></span>
+                <span className="text-xs text-neutral-500">Step {i + 1}</span>
+              </div>
+              <h3 className="font-semibold">{t}</h3>
+              <p className="mt-1 text-sm text-neutral-400">{d}</p>
+            </div>
+          ))}
+        </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2">

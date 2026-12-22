@@ -41,7 +41,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-bold">Hey {profile?.full_name?.split(" ")[0] ?? "there"}</h1>
-        <p className="text-neutral-400">Let&apos;s see how clean that cut is.</p>
+        <p className="text-neutral-400">Let&apos;s see how clean that cut is. <Link href="/?about" className="text-amber-400/80 underline">How it works</Link></p>
       </div>
 
       {sp.checkout === "success" && <p className="rounded-lg bg-green-950 p-3 text-sm text-green-200">Payment received. Checks added.</p>}
