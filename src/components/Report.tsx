@@ -110,6 +110,7 @@ function MarkedPhoto({ url, marks, active, onPick }: {
 const KIND = {
   fix: { text: "Fix", cls: "bg-red-500/20 text-red-300" },
   preference: { text: "Style choice", cls: "bg-sky-500/20 text-sky-300" },
+  look: { text: "Worth a look · no points off", cls: "bg-neutral-500/20 text-neutral-300" },
 };
 
 // The full report, teacher-style:
@@ -226,7 +227,10 @@ export default function Report({ report, photoUrls = [], correct }: {
         </div>
       ) : (
         <div className="flex items-center gap-3">
-          <div className={`grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
+          <div className="shrink-0 text-center">
+            <div className={`grid h-14 w-14 place-items-center rounded-full text-xl font-bold ${ring}`}>{overall}</div>
+            <p className="mt-1 text-[10px] leading-tight text-neutral-500">a guide,<br />not the goal</p>
+          </div>
           <p className="flex-1 text-sm">{report.verdict}</p>
         </div>
       )}
@@ -254,13 +258,13 @@ export default function Report({ report, photoUrls = [], correct }: {
       {/* 3. Path to 100 */}
       {path.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold">Path to 100</h3>
+          <h3 className="font-semibold">Top adjustments</h3>
           <ol className="space-y-2">
             {path.map((p, i) => (
               <li key={i} className="flex gap-3 rounded-xl bg-neutral-900 p-3 text-sm">
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-amber-400 font-bold text-black">{i + 1}</span>
                 <div className="flex-1">
-                  <p className="font-semibold">{p.step} <span className="font-normal text-green-400">+{p.points}</span>
+                  <p className="font-semibold">{p.step} {Number(p.points) > 0 && <span className="text-xs font-normal text-green-400">+{p.points}</span>}
                     {p.kind === "preference" && <span className="ml-2 rounded bg-sky-500/20 px-1.5 py-0.5 text-[10px] text-sky-300">Style choice</span>}</p>
                   <p className="text-neutral-400">📍 {p.where}</p>
                   <p>✂️ {p.how}</p>
@@ -269,7 +273,7 @@ export default function Report({ report, photoUrls = [], correct }: {
               </li>
             ))}
           </ol>
-          <p className="text-xs text-neutral-500">Do these and it&apos;s a {Math.min(100, overall + path.reduce((a, p) => a + (Number(p.points) || 0), 0))}.</p>
+          <p className="text-xs text-neutral-500">Small differences in light, angle and how the hair sits can move the grade a few points. Focus on the adjustments.</p>
         </section>
       )}
 

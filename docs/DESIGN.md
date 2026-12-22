@@ -50,15 +50,19 @@ own fade, and the details barbers check on every cut.
    - **How it read the cut**, so the user immediately sees whether it understood what they were going for.
    - **Arrows and circles on the photos** pointing at each problem, with a numbered explanation:
      what's wrong, where (using landmarks like "top of the ear"), the exact fix (tool, guard, motion), and why it matters.
-   - Each point is marked **Fix** (a technical mistake) or **Style choice** (fine to leave if the client wants it).
-   - **Path to 100:** the ordered steps that would make the cut perfect, with points for each.
+   - Each point is marked **Fix** (a clear technical mistake), **Style choice** (fine to leave if the
+     client wants it) or **Worth a look** (might be the photo: no points taken off).
+   - **Top adjustments:** the few changes that would improve the cut most, in order.
    - **Left vs right:** both sides' photos next to each other and a row-by-row comparison.
    - For in-progress checks, a straight **✓ Good / ✗ Not yet** answer.
 6. **Correct the AI.** Any single point can be marked wrong ("that's loose hair", "intentional",
    "lighting", "it's not there") for a free re-grade. Corrections are saved and shown with the new grade.
 7. **Grade book and clients.** Save graded cuts to a photo grade book, filter by client, and open a
    client's history to see every cut and how scores changed over time.
-8. **Public barber page and Find a Barber.** Barbers can publish chosen cuts (photo and score only,
+8. **Instagram-ready share card.** One tap makes a before/after image with the style and the AI grade
+   (the grade can be hidden) and opens the phone's share sheet, so it goes straight to Instagram,
+   Messages or the camera roll.
+9. **Public barber page and Find a Barber.** Barbers can publish chosen cuts (photo and score only,
    never the client's name) and appear in a city search ranked by average AI score.
 
 ## 4. How the business makes money
@@ -112,27 +116,40 @@ what to judge, the target cut, saved/public status, score), `scans` (the photos 
 counts as a dark spot versus a shadow, what compressed versus stretched means, and what a clean box-up
 looks like. The AI grades against that standard and the user's own description.
 
-## 6. Limits I'm honest about
+## 6. The grade is a guide, not the goal
 
-- The AI's sense of exact location is approximate: the circles land in the right area but aren't
-  pixel-perfect, so the written location is always given too.
-- Accuracy depends on light and angles. That's why the app guides the angles, waits for a steady
-  camera, lets users drop bad photos, and shows what the AI couldn't see instead of guessing.
-- The AI can disagree with a barber's taste. That's why every point can be corrected, and style
-  choices are marked separately from real mistakes.
+The point of the app is a better haircut, not a perfect score. When I used it on my own haircut, the
+adjustments it pointed out helped me give myself the best haircut I've ever had. The number was the
+least useful part.
+
+A photo can't capture everything about how a haircut looks in person: how the hair sits, differences
+in density, cowlicks, the light and the camera angle all change what the camera sees. In testing, the
+same haircut got a different grade when I switched cameras or made the light brighter, and sometimes
+the AI marked something as off that I knew was fine. So the app is designed around that:
+
+- **Adjustments come first, the grade second.** The report leads with what to fix and where. The grade
+  is labeled "a guide, not the goal."
+- **Points only come off for clear, real mistakes.** Anything that might just be the photo is shown as
+  "Worth a look", with no points taken off. Tiny details nobody would notice at normal talking distance
+  cost nothing, and a clean, client-ready cut should score in the 90s.
+- **Every point can be corrected.** If the AI is wrong ("that's loose hair", "that's the lighting",
+  "intentional"), one tap re-grades it, and those corrections are saved to keep improving the standard.
+- **The circles are approximate.** They land in the right area but aren't pixel-perfect, so the
+  location is always written out too.
+- **It's honest about what it couldn't see.** Missing angles are listed instead of guessed.
 
 ## 7. Future versions
 
 1. **Barber Pro and barber schools.** A higher tier ($24.99/month) with team accounts, a dashboard of
-   every student's or employee's scores over time, and practice assignments graded by the AI. One
+   every student's or employee's results over time, and practice assignments checked by the AI. One
    barber-school license is worth hundreds of individual users.
-2. **Real-time coaching while cutting.** The AI watches a live video stream and speaks up as soon as a
+2. **Learning from barbers' corrections.** Every "this isn't right" correction is already saved. These
+   become a growing set of examples in barbers' own words, used to sharpen the grading standard, make
+   grades more consistent across lighting and angles, and eventually measure and publish the AI's accuracy.
+3. **Real-time coaching while cutting.** The AI watches a live video stream and speaks up the moment a
    line or dark spot appears, instead of after the cut. This needs real-time video AI, which is still
    expensive today.
-3. **Learning from barbers' corrections.** Every "this isn't right" correction is already saved. These
-   become a set of examples in a barber's own words, used to sharpen the grading standard and
-   eventually to measure and publish the AI's accuracy.
-4. **Shareable score cards and booking.** One-tap Instagram-ready before/after cards with the AI score,
-   and a "book this barber" button on public pages, with the app earning a small fee per booking.
-5. **Multi-camera mirror setup.** A tri-fold mirror or second phone so self-cutters get a true view of
-   the back while they cut.
+4. **Booking from public pages.** A "book this barber" button on public barber pages and in Find a
+   Barber, with the app earning a small fee per booking.
+5. **Multi-camera mirror setup.** A tri-fold mirror or a second phone, so people cutting their own hair
+   get a true live view of the back while they cut.

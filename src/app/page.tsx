@@ -16,7 +16,7 @@ export default async function Home() {
     <div className="space-y-12 py-6">
       <section className="space-y-5">
         <p className="text-sm font-medium uppercase tracking-widest text-amber-400">by Siggy Fades</p>
-        <h1 className="text-4xl font-bold leading-tight sm:text-5xl">A second pair of barber&apos;s eyes on every cut.</h1>
+        <h1 className="text-gradient text-4xl font-bold leading-tight sm:text-5xl">A second pair of barber&apos;s eyes on every cut.</h1>
         <p className="text-lg text-neutral-300">
           Point your camera at a haircut. The AI walks you around the head, asks for the angles it needs, then
           tells you exactly where the dark spots, lines and uneven edges are, and how to fix them.

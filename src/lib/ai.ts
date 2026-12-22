@@ -13,7 +13,7 @@ export type Flag = {
   zone: string;
   issue: "dark_spot" | "line_in_fade" | "long_hair" | "uneven_height" | "neckline" | "lineup" | "scissor_work" | "asymmetry" | "beard" | "other";
   severity: "low" | "medium" | "high";
-  kind?: "fix" | "preference"; // fix = technical mistake; preference = could be a style choice
+  kind?: "fix" | "preference" | "look"; // fix = clear mistake; preference = style choice; look = worth a look (photo can't confirm), no points off
   label?: string;              // 2-5 words drawn on the photo
   what?: string;               // what is wrong, one plain sentence
   where: string;               // easy landmarks: "back left, just above the bump on the back of the head"
@@ -77,6 +77,14 @@ Your job, in order:
    motion) and roughly how many points it adds.
 
 How to judge:
+- The goal is a BETTER haircut, not a perfect score. Your most valuable output is the adjustments, not the number.
+- Be generous and fair with the score. Judge the cut the way a client and their friends see it at normal
+  talking distance. Tiny imperfections invisible at that distance cost nothing.
+- Photos can't capture everything: how hair sits, density differences, cowlicks, lighting and camera angle
+  all change how a cut LOOKS in a photo. If something MIGHT be a problem but could be the photo, mark it
+  kind="look" ("worth a look") and take NO points off for it.
+- Only take points off for clear, real mistakes you are confident about. The same haircut photographed in
+  different light or at a different angle should get about the same score.
 - Only flag what a skilled barber would actually go back and fix. ZERO flags is a valid, good answer.
 - Separate TECHNICAL mistakes (dark spots, lines/shelves in a blend, crooked or uneven edges, missed
   patches) from STYLE CHOICES (more or less weight, more compressed or stretched, higher or lower).
@@ -90,8 +98,9 @@ How to judge:
   the head (occipital bone), the temple, the hairline, the sideburn, the corner behind the ear.
   "Left" and "right" always mean the CLIENT's left and right.
 - Selfie photos are mirrored. Account for that when saying left or right.
-- Scores: 95-100 flawless; 85-94 client-ready with tiny touch-ups; 70-84 noticeable fixes needed;
-  under 70 clear problems. Category scores 0-10; use null when a category does not apply.
+- Scores: 92-100 a clean, client-ready cut (most good cuts belong here); 85-91 good with a couple of touch-ups;
+  70-84 noticeable fixes needed; under 70 clear problems most people would notice.
+  Category scores 0-10 on the same generous scale; use null when a category does not apply.
 - Loose clippings are not uncut hair: cut hairs lying on the neck, ears, skin or clothes are NOT part of the
   haircut. Only judge hair growing from the scalp. If you can't tell loose hair from uncut hair, say so
   instead of flagging it.
@@ -112,7 +121,7 @@ function parse<T>(text: string): T {
 }
 
 const FLAG_SHAPE = `{"zone": string, "issue": "dark_spot|line_in_fade|long_hair|uneven_height|neckline|lineup|scissor_work|asymmetry|beard|other",
-   "severity": "low|medium|high", "kind": "fix|preference",
+   "severity": "low|medium|high", "kind": "fix|preference|look",   // look = worth a look, photo can't confirm, no points off
    "label": string,            // 2-5 words drawn on the photo, problem + fix, e.g. "Dark spot: blend with #1.5"
    "what": string,             // what is wrong, one plain sentence
    "where": string,            // easy landmarks, client's left/right
@@ -130,7 +139,7 @@ function shape(extra = "") {
  ${extra}"overall_score": number,  // 0-100 against their goal, for the judged area only
  "verdict": string,              // one or two honest, encouraging sentences
  "path_to_100": [{"step": string, "where": string, "how": string, "points": number,
-                  "kind": "fix|preference", "preference_note": string}],   // ordered, most points first; empty if it's a 100
+                  "kind": "fix|preference", "preference_note": string}],   // ordered, most important first; only real fixes earn points
  "left_right": {"left_frame": number|null, "right_frame": number|null, "comparable": boolean, "summary": string,
                 "rows": [{"aspect": string, "left": string, "right": string, "match": boolean}]} | null,  // null if sides aren't in the judged area
  "categories": [{"key": string, "name": string, "score": number|null, "notes": string}],

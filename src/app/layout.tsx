@@ -13,12 +13,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
       <body className="min-h-full flex flex-col">
-        <header className="border-b border-neutral-800">
+        <header className="app-header">
           <nav className="mx-auto flex max-w-3xl items-center justify-between px-4 py-3">
             <Link href="/" className="font-semibold tracking-tight">
-              <span className="text-amber-400">✂</span> AI Haircut Coach
+              <span className="text-amber-400">✂</span> <span className="text-gradient">AI Haircut Coach</span>
             </Link>
-            <div className="flex gap-4 text-sm text-neutral-300">
+            <div className="flex gap-3 text-sm text-neutral-300 sm:gap-4">
               <Link href="/book" className="hover:text-white">Grade book</Link>
               <Link href="/barbers" className="hover:text-white">Barbers</Link>
               <Link href="/profile" className="hover:text-white">Profile</Link>

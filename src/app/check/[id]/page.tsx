@@ -5,6 +5,7 @@ import { FOCUS, NECKLINES, targetLabel, anglesFor, getStep, type FocusKey } from
 import type { CheckReport } from "@/lib/ai";
 import Report from "@/components/Report";
 import CheckRunner from "@/components/CheckRunner";
+import ShareCard from "@/components/ShareCard";
 
 export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
   const { id } = await params;
@@ -71,6 +72,14 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
         </p>
       )}
       {latest && <Report report={latest.report} photoUrls={photoSets[0]} correct={canDispute ? { sessionId: id, resultId: latest.id } : undefined} />}
+
+      {latest && photoSets[0]?.[0] && (
+        <ShareCard
+          after={photoSets[0][0]}
+          before={reports.length > 1 ? photoSets[reports.length - 1]?.[0] ?? null : null}
+          score={latest.report.overall_score}
+          title={(focus === "custom" ? getStep(session.step)?.name : targetLabel(session)) || "Fresh cut"} />
+      )}
 
       <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={anglesFor(focus, session.step)} photosClean={session.photos_clean}
         latestResultId={latest?.id ?? null} canDispute={canDispute}
