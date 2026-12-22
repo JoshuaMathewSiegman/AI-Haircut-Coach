@@ -47,14 +47,15 @@ export async function POST(req: Request) {
     publicCover = null;
   }
 
-  await supabase.from("sessions").update({
+  // Written by the server (users can't set saved / public / cover fields themselves).
+  await admin.from("sessions").update({
     saved: !!saved,
     saved_at: saved ? session.saved_at ?? new Date().toISOString() : null,
     is_public: wantPublic,
     public_consent: session.audience === "barber" ? session.client_consent : true,
     cover_path: cover,
     public_cover: publicCover,
-  }).eq("id", sessionId);
+  }).eq("id", sessionId).eq("user_id", user.id);
 
   return NextResponse.json({ ok: true });
 }
