@@ -1,0 +1,138 @@
+# AI Haircut Coach — Design Document
+
+**Team:** Joshua Siegman (solo)
+**Live app:** https://ai-haircut-coach.vercel.app
+**Repository:** https://github.com/JoshuaMathewSiegman/AI-Haircut-Coach
+**Built with:** Next.js, Supabase, Stripe (test mode), OpenAI, GitHub and Vercel
+
+---
+
+## 1. The problem
+
+A haircut is judged from angles the person holding the clippers often can't see.
+
+**People who cut their own hair** can't see the back of their head. Dark spots, a line where two guard
+lengths meet, a crooked box-up, or one side sitting higher than the other are easy to miss in a bathroom
+mirror and obvious to everyone else. Tutorials teach the steps, but nothing tells you *after* you cut
+what you actually got wrong and how to fix it.
+
+**Barbers and stylists**, especially newer ones, have the same blind spot at the end of a long day:
+a quick, honest second look before the client leaves the chair is valuable, and so is a record of
+their work for each client.
+
+I run a mobile barbering business (Siggy Fades), so I see both sides: clients who tried to fix their
+own fade, and the details barbers check on every cut.
+
+## 2. Who the customers are
+
+| Customer | What they need | Why they'd pay |
+|---|---|---|
+| **Self-cutters** (mostly men 16–35: students, military, people far from a good barber, people saving $30–40 a cut) | Know what's wrong with the back and sides they can't see, and how to fix it | One bad self-cut costs more than a month of the app |
+| **Barbers and stylists** (new barbers, apprentices, mobile barbers) | A fast quality check, a client history, a public portfolio of graded work | Fewer unhappy clients; a visible quality score helps win new clients |
+| **People looking for a barber** | Find a barber nearby whose work is consistently good | Free for them; this brings traffic to barbers' public pages |
+
+## 3. What the app does
+
+1. **Sign in with Google.** Each user's checks, photos and clients are private to their account.
+2. **Describe the cut** in their own words ("mid drop fade, #0.5 bottom, stretched, beard faded into the
+   sideburn"), plus optional buttons: style (13 styles from taper and drop fade to mullet and buzz),
+   height, bottom, transition, back neckline, line-up and beard. The user's own words always win.
+3. **Choose what to judge:** back only, sides only, the full fade, line-up, top/scissor work, beard,
+   the whole haircut, or a **custom / in-progress step**, such as "is my skin line symmetrical?" while
+   the cut is still unfinished.
+4. **Add photos** in one of two ways:
+   - **Photos / video:** take photos with the back camera or pick photos/videos from the library.
+     Still frames are pulled out of videos on the phone, so large files are never uploaded.
+   - **Guided live scan:** the app speaks each instruction, shows a big arrow for which way to turn,
+     takes each photo automatically once the camera is steady, and lets the user drop bad photos before
+     sending. If the AI needs another angle, it asks for it out loud.
+5. **The AI report** (OpenAI vision model):
+   - **How it read the cut**, so the user immediately sees whether it understood what they were going for.
+   - **Arrows and circles on the photos** pointing at each problem, with a numbered explanation:
+     what's wrong, where (using landmarks like "top of the ear"), the exact fix (tool, guard, motion), and why it matters.
+   - Each point is marked **Fix** (a technical mistake) or **Style choice** (fine to leave if the client wants it).
+   - **Path to 100:** the ordered steps that would make the cut perfect, with points for each.
+   - **Left vs right:** both sides' photos next to each other and a row-by-row comparison.
+   - For in-progress checks, a straight **✓ Good / ✗ Not yet** answer.
+6. **Correct the AI.** Any single point can be marked wrong ("that's loose hair", "intentional",
+   "lighting", "it's not there") for a free re-grade. Corrections are saved and shown with the new grade.
+7. **Grade book and clients.** Save graded cuts to a photo grade book, filter by client, and open a
+   client's history to see every cut and how scores changed over time.
+8. **Public barber page and Find a Barber.** Barbers can publish chosen cuts (photo and score only,
+   never the client's name) and appear in a city search ranked by average AI score.
+
+## 4. How the business makes money
+
+| Plan | Price | Who it's for |
+|---|---|---|
+| Free trial | 5 checks | Everyone, to try it |
+| Pay as you go | 5 checks for $4.99 ($0.99 each) | Occasional self-cutters |
+| Unlimited | $8.99 / month (fair use: 100 checks a month) | Regular self-cutters and barbers |
+
+Payments run through **Stripe Checkout** in test mode. The app confirms each payment directly with
+Stripe before adding checks or turning on Unlimited, and a payment can never be counted twice.
+
+**Why these prices:**
+- Checks are sold in a bundle of 5 rather than one at a time, because Stripe's fixed fee (about 30¢)
+  would take a third of a single $0.99 charge.
+- The main cost is the AI: roughly 5–20¢ per check, depending on the number of photos. $0.99 per
+  check leaves a healthy margin, and the Unlimited plan's fair-use limit protects against one heavy
+  user costing more than they pay.
+- Hosting, the database and sign-in run on free tiers at this size.
+
+**Growth:** public barber pages and graded cuts are shareable, so every barber who publishes their
+work advertises the app. "Find a Barber" sends new clients to those barbers, which gives barbers a
+reason to stay subscribed.
+
+## 5. How it's built
+
+| Part | Technology | What it does here |
+|---|---|---|
+| App | Next.js (App Router), TypeScript, Tailwind | Pages, camera, photo markup, API routes |
+| Database | Supabase Postgres | Profiles, checks, photos list, AI results, clients, purchases |
+| Sign-in | Supabase Auth with Google OAuth | Google accounts only |
+| Files | Supabase Storage | `scans` (private photos) and `showcase` (public cover photos) |
+| AI | OpenAI Responses API (vision) | Reads the photos, returns a structured JSON report with boxes on photos |
+| Payments | Stripe Checkout (test mode) | One-time packs and a monthly subscription |
+| Hosting | Vercel, auto-deploy from GitHub | Public URL, server functions for AI and payments |
+
+**Data model (main tables):** `profiles` (credits, plan, public page), `sessions` (one haircut check:
+what to judge, the target cut, saved/public status, score), `scans` (the photos sent), `ai_results`
+(each report, including re-grades), `clients`, `purchases`.
+
+**Security and privacy:**
+- Row Level Security means every user can only read their own data.
+- Scores, credits, plans and public status can only be changed by the server, not from the browser.
+- Photos live in a private bucket and are shown through links that expire after an hour. Only the
+  one cover photo a barber chooses to publish is copied to the public bucket.
+- Barbers must confirm their client agreed to photos before a client's cut can be checked or published.
+- Deleting a check deletes its photos. Secret keys live only in Vercel's settings, never in the code.
+
+**The grading standard** is written in plain barber language in `src/lib/spec.ts`, covering what
+counts as a dark spot versus a shadow, what compressed versus stretched means, and what a clean box-up
+looks like. The AI grades against that standard and the user's own description.
+
+## 6. Limits I'm honest about
+
+- The AI's sense of exact location is approximate: the circles land in the right area but aren't
+  pixel-perfect, so the written location is always given too.
+- Accuracy depends on light and angles. That's why the app guides the angles, waits for a steady
+  camera, lets users drop bad photos, and shows what the AI couldn't see instead of guessing.
+- The AI can disagree with a barber's taste. That's why every point can be corrected, and style
+  choices are marked separately from real mistakes.
+
+## 7. Future versions
+
+1. **Barber Pro and barber schools.** A higher tier ($24.99/month) with team accounts, a dashboard of
+   every student's or employee's scores over time, and practice assignments graded by the AI. One
+   barber-school license is worth hundreds of individual users.
+2. **Real-time coaching while cutting.** The AI watches a live video stream and speaks up as soon as a
+   line or dark spot appears, instead of after the cut. This needs real-time video AI, which is still
+   expensive today.
+3. **Learning from barbers' corrections.** Every "this isn't right" correction is already saved. These
+   become a set of examples in a barber's own words, used to sharpen the grading standard and
+   eventually to measure and publish the AI's accuracy.
+4. **Shareable score cards and booking.** One-tap Instagram-ready before/after cards with the AI score,
+   and a "book this barber" button on public pages, with the app earning a small fee per booking.
+5. **Multi-camera mirror setup.** A tri-fold mirror or second phone so self-cutters get a true view of
+   the back while they cut.
