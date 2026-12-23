@@ -10,7 +10,8 @@ import "server-only";
 // so the AI can still point at problems on specific photos.
 
 const API = "https://generativelanguage.googleapis.com";
-const MODEL = process.env.GEMINI_MODEL || "gemini-3.8-flash";
+// Tried in order: a model set in Vercel (GEMINI_MODEL), then current fast models. A model that doesn't exist is skipped.
+const MODELS = [process.env.GEMINI_MODEL, "gemini-4-hydrogen", "gemini-3.8-flash"].filter(Boolean) as string[];
 
 export const geminiReady = () => Boolean(process.env.GEMINI_API_KEY);
 const key = () => process.env.GEMINI_API_KEY as string;
@@ -72,20 +73,25 @@ export async function askGeminiWithVideo(system: string, prompt: string, video: 
       ]),
       { text: prompt },
     ];
-    const res = await fetch(`${API}/v1beta/models/${MODEL}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": key(), "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts }],
-        generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(`Gemini ${res.status}: ${data?.error?.message ?? "error"}`.slice(0, 200));
-    const text = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
-    if (!text) throw new Error("Gemini returned no answer");
-    return text;
+    let lastError = "Gemini error";
+    for (const model of MODELS) {
+      const res = await fetch(`${API}/v1beta/models/${model}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": key(), "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { responseMimeType: "application/json", temperature: 0.4 },
+        }),
+      });
+      const data = await res.json();
+      if (res.status === 404) { lastError = `Gemini model ${model} not found`; continue; }
+      if (!res.ok) throw new Error(`Gemini ${res.status}: ${data?.error?.message ?? "error"}`.slice(0, 200));
+      const text = (data.candidates?.[0]?.content?.parts ?? []).map((p: { text?: string }) => p.text ?? "").join("");
+      if (!text) throw new Error("Gemini returned no answer");
+      return text;
+    }
+    throw new Error(lastError);
   } finally {
     await deleteFile(file.name); // don't leave the client's video on Google's side
   }
