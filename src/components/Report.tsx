@@ -258,6 +258,8 @@ export default function Report({ report, photoUrls = [], correct }: {
       {report.read && (
         <div className={`rounded-xl p-3 text-sm ${report.matches_description === false ? "bg-amber-950 text-amber-200" : "bg-neutral-900"}`}>
           <span className="text-neutral-400">How I read this cut: </span>{report.read}
+          {report.engine === "gemini-video" && <p className="mt-1 text-xs text-sky-300">🎬 Watched your video, plus the photos from it</p>}
+          {report.engine_note && <p className="mt-1 text-xs text-neutral-400">{report.engine_note}</p>}
           {report.matches_description === false && report.mismatch_note && (
             <p className="mt-1">≠ {report.mismatch_note} <span className="text-neutral-400">If I read it wrong, tap Dispute and tell me.</span></p>
           )}

@@ -3,7 +3,7 @@
 **Team:** Joshua Siegman (solo)
 **Live app:** https://ai-haircut-coach.vercel.app
 **Repository:** https://github.com/JoshuaMathewSiegman/AI-Haircut-Coach
-**Built with:** Next.js, Supabase, Stripe (test mode), OpenAI, GitHub and Vercel
+**Built with:** Next.js, Supabase, Stripe (test mode), OpenAI, Google Gemini, GitHub and Vercel
 
 ---
 
@@ -46,12 +46,18 @@ own fade, and the details barbers check on every cut.
    the whole haircut, or a **custom / in-progress step**, such as "is my skin line symmetrical?" while
    the cut is still unfinished.
 4. **Add photos** in one of two ways:
-   - **Photos / video:** take photos with the back camera or pick photos/videos from the library.
-     Still frames are pulled out of videos on the phone, so large files are never uploaded.
+   - **Photos / video:** take photos with the back camera or pick photos/videos from the library, up to
+     30 photos per check. A video is played through once on the phone: the app keeps the sharpest frame from
+     each part of the clip (skipping blurry and near-duplicate frames) and re-records a small copy of the
+     clip, so the upload stays small.
+   - **Real video understanding:** when a video is included, Google's Gemini watches the actual clip, seeing
+     blends, dark spots and both sides as the head turns, together with the photos taken from it. The AI
+     still points at problems on the photos, so the arrows and circles work the same way. If the video can't
+     be processed, the check runs on the photos instead, so it never fails because of the video.
    - **Guided live scan:** the app speaks each instruction, shows a big arrow for which way to turn,
      takes each photo automatically once the camera is steady, and lets the user drop bad photos before
      sending. If the AI needs another angle, it asks for it out loud.
-5. **The AI report** (OpenAI vision model):
+5. **The AI report** (OpenAI vision model for photos; Gemini when there's a video):
    - **How it read the cut**, so the user immediately sees whether it understood what they were going for.
    - **Arrows and circles on the photos** pointing at each problem, with a numbered explanation:
      what's wrong, where (using landmarks like "top of the ear"), the exact fix (tool, guard, motion), and why it matters.
@@ -102,6 +108,7 @@ reason to stay subscribed.
 | Sign-in | Supabase Auth with Google OAuth | Google accounts only |
 | Files | Supabase Storage | `scans` (private photos) and `showcase` (public cover photos) |
 | AI | OpenAI Responses API (vision) | Reads the photos, returns a structured JSON report with boxes on photos |
+| Video AI | Google Gemini API (File API + generateContent) | Watches the uploaded clip together with its photos and returns the same JSON report; OpenAI is the fallback |
 | Payments | Stripe Checkout (test mode) | One-time packs and a monthly subscription |
 | Hosting | Vercel, auto-deploy from GitHub | Public URL, server functions for AI and payments |
 
@@ -115,7 +122,9 @@ what to judge, the target cut, saved/public status, score), `scans` (the photos 
 - Photos live in a private bucket and are shown through links that expire after an hour. Only the
   one cover photo a barber chooses to publish is copied to the public bucket.
 - Barbers must confirm their client agreed to photos before a client's cut can be checked or published.
-- Deleting a check deletes its photos. Secret keys live only in Vercel's settings, never in the code.
+- Videos are stored privately next to their photos. The copy sent to Gemini is deleted from Google's side
+  right after the check.
+- Deleting a check deletes its photos and video. Secret keys live only in Vercel's settings, never in the code.
 
 **The grading standard** is written in plain barber language in `src/lib/spec.ts`, covering what
 counts as a dark spot versus a shadow, what compressed versus stretched means, and what a clean box-up
@@ -151,9 +160,9 @@ the AI marked something as off that I knew was fine. So the app is designed arou
 2. **Learning from barbers' corrections.** Every "this isn't right" correction is already saved. These
    become a growing set of examples in barbers' own words, used to sharpen the grading standard, make
    grades more consistent across lighting and angles, and eventually measure and publish the AI's accuracy.
-3. **Real-time coaching while cutting.** The AI watches a live video stream and speaks up the moment a
-   line or dark spot appears, instead of after the cut. This needs real-time video AI, which is still
-   expensive today.
+3. **Real-time coaching while cutting.** Video checks already use Gemini to watch real video. The next step
+   is Gemini's Live API, which streams the camera to the AI so it can speak up the moment a line or dark spot
+   appears, instead of after the cut.
 4. **Booking from public pages.** A "book this barber" button on public barber pages and in Find a
    Barber, with the app earning a small fee per booking.
 5. **A smart tri-fold mirror.** A large tri-fold mirror with cameras built in at the angles that matter

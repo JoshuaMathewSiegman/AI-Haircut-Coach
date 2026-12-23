@@ -2,14 +2,14 @@ import { NextResponse } from "next/server";
 import { getUser } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadFrames } from "@/lib/frames";
-import { guidedCheck, gradeUpload } from "@/lib/ai";
+import { guidedCheck, gradeUpload, type VideoClip } from "@/lib/ai";
 import { hasUnlimited } from "@/lib/plan";
 import { UNLIMITED } from "@/lib/pricing";
 import { FOCUS, type Target, type FocusKey } from "@/lib/spec";
 
 export const maxDuration = 300; // vision grading of many photos can take over a minute
 const MAX_ROUNDS = 2;   // guided scan: first pass + at most one round of extra angles
-const MAX_FRAMES = 14;  // cap what we send to the AI (cost + speed)
+const MAX_FRAMES = 30;  // cap what we send to the AI (cost + speed)
 
 // POST { sessionId, scanIds: string[], round }
 // Live mode: the AI either asks for more angles ({ status: "need_more", requests })
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 
   // Keep the first pass and the newest follow-up angles if there are too many.
   const paths = scans.flatMap((s) => s.frame_paths as string[]);
-  const chosen = paths.length > MAX_FRAMES ? [...paths.slice(0, 8), ...paths.slice(-(MAX_FRAMES - 8))] : paths;
+  const chosen = paths.length > MAX_FRAMES ? [...paths.slice(0, 12), ...paths.slice(-(MAX_FRAMES - 12))] : paths;
   const { urls: frames, loaded } = await loadFrames(supabase, chosen);
   if (frames.length < 1) return NextResponse.json({ error: "Add at least one photo." }, { status: 400 });
 
@@ -67,7 +67,7 @@ export async function POST(req: Request) {
       }
       report = reply.report;
     } else {
-      report = await gradeUpload(frames, target);
+      report = await gradeUpload(frames, target, await loadVideo(supabase, `${user.id}/${sessionId}`, scans.map((s) => s.id)));
     }
 
     report.frame_paths = loaded; // so the report page can draw the AI's boxes on the right photos
@@ -82,4 +82,15 @@ export async function POST(req: Request) {
     const detail = e instanceof Error ? e.message.slice(0, 160) : "unknown";
     return NextResponse.json({ error: `The AI check failed (${detail}). Try again; if it repeats, send Josh a screenshot.` }, { status: 502 });
   }
+}
+
+// An upload can include the original clip, saved next to its photos as "video-<scanId>.<ext>".
+// Read it as the signed-in user (RLS applies). Skipped if missing or too big to send.
+async function loadVideo(supabase: Awaited<ReturnType<typeof getUser>>["supabase"], folder: string, scanIds: string[]): Promise<VideoClip | null> {
+  const { data: files } = await supabase.storage.from("scans").list(folder, { limit: 1000, search: "video-" });
+  const file = files?.find((f) => scanIds.some((id) => f.name.startsWith(`video-${id}`)));
+  if (!file) return null;
+  const { data } = await supabase.storage.from("scans").download(`${folder}/${file.name}`);
+  if (!data || data.size > 60 * 1024 * 1024) return null;
+  return { bytes: await data.arrayBuffer(), mime: file.name.endsWith(".webm") ? "video/webm" : "video/mp4" };
 }

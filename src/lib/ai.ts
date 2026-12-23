@@ -1,5 +1,6 @@
 import "server-only";
 import OpenAI from "openai";
+import { askGeminiWithVideo, geminiReady } from "./gemini";
 import { CATEGORIES, FOCUS, categoriesFor, describeTarget, getStep, type Target } from "./spec";
 
 // Created on first use (not at build time), reading OPENAI_API_KEY from the environment.
@@ -43,6 +44,8 @@ export type CheckReport = {
   answer?: { pass: boolean; headline: string }; // custom / in-progress checks
   path_to_100?: PathStep[];
   left_right?: LeftRight | null;
+  engine?: "openai" | "gemini-video"; // which AI made it (gemini-video = it watched the clip)
+  engine_note?: string;    // e.g. why video fell back to photos
   frame_paths?: string[];  // storage paths of the photos the AI saw, in Frame order (added by the server)
   dispute?: string;        // set on a re-grade: the barber's explanation
   corrections?: { n: number; reason: string; note?: string; what?: string }[]; // per-point corrections that led to this re-grade
@@ -236,13 +239,34 @@ Otherwise reply json: {"status": "done", "report": ${b.shape}}`
   return reply;
 }
 
+export type VideoClip = { bytes: ArrayBuffer; mime: string };
+
+const VIDEO_NOTE = `\n\nYou also have the original VIDEO of the haircut. Watch it to see the cut from every angle as the head
+turns: blends, dark spots and lines often show best in motion and changing light, and left-vs-right is easier to compare.
+But point at problems using the labeled Frames: every "frame" number and "box" must refer to one of the Frames, never
+to a moment in the video. If the video shows something no Frame shows well, describe it in words and pick the closest Frame.`;
+
 // Upload mode: judge the photos / video frames as they are.
-export async function gradeUpload(frames: string[], t: Target) {
+// With a video clip (and a Gemini key), Gemini watches the real video too;
+// if that fails for any reason, the check still runs on the photos with OpenAI.
+export async function gradeUpload(frames: string[], t: Target, video?: VideoClip | null) {
   const b = brief(t);
   const single = frames.length === 1
     ? "\nOnly ONE photo was sent: judge only what this photo shows, list everything else in not_visible, set left_right to null unless both sides are in this photo, and don't lower the score for what you can't see."
     : "";
-  return ask<CheckReport>(`${b.text}${single}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`, frames);
+  const prompt = `${b.text}${single}\n\nJudge the haircut in these photos. Reply json: ${b.shape}`;
+  let note: string | undefined;
+  if (video && geminiReady()) {
+    try {
+      const report = parse<CheckReport>(await askGeminiWithVideo(SYSTEM, prompt + VIDEO_NOTE, video, frames));
+      return { ...report, engine: "gemini-video" as const };
+    } catch (e) {
+      console.error("Gemini video check failed, using photos:", e);
+      note = "The video couldn't be watched this time, so this check used the photos from it.";
+    }
+  }
+  const report = await ask<CheckReport>(prompt, frames);
+  return { ...report, engine: "openai" as const, engine_note: note };
 }
 
 export type Correction = { n: number; reason: string; note?: string };
