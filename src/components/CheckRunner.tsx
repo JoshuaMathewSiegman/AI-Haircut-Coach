@@ -15,6 +15,7 @@ export default function CheckRunner(p: {
   sessionId: string; userId: string; audience: "self" | "barber"; method: "live" | "upload"; focus: FocusKey;
   latestResultId: string | null; canDispute: boolean; saved: boolean; isPublic: boolean;
   profilePublic: boolean; consentOk: boolean; photosClean: boolean | null;
+  photos?: string[]; coverIndex?: number;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(!p.latestResultId);
@@ -37,7 +38,7 @@ export default function CheckRunner(p: {
           <p>You&apos;re out of checks. Your photos are saved; grab a pack and run the check again.</p>
           <div className="flex flex-wrap gap-2">
             <BuyButton plan="unlimited" label="Unlimited — $8.99/month" />
-            <BuyButton plan="pack" label="5 checks — $4.99" />
+            <BuyButton plan="pack" label="5 checks — $4.95" />
           </div>
         </div>
       )}
@@ -70,7 +71,7 @@ export default function CheckRunner(p: {
         </>
       ) : p.latestResultId ? (
         <AfterGrade sessionId={p.sessionId} resultId={p.latestResultId} saved={p.saved} isPublic={p.isPublic}
-          canDispute={p.canDispute} profilePublic={p.profilePublic} consentOk={p.consentOk} onRecheck={() => setOpen(true)} />
+          canDispute={p.canDispute} profilePublic={p.profilePublic} consentOk={p.consentOk} onRecheck={() => setOpen(true)} photos={p.photos} coverIndex={p.coverIndex} />
       ) : null}
     </div>
   );

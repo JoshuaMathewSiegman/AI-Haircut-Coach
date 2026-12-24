@@ -73,18 +73,23 @@ own fade, and the details barbers check on every cut.
 8. **Instagram-ready share card.** One tap makes a before/after image with the style and the AI grade
    (the grade can be hidden) and opens the phone's share sheet, so it goes straight to Instagram,
    Messages or the camera roll.
-9. **Public barber page and Find a Barber.** Barbers can publish chosen cuts (photo and score only,
-   never the client's name) and appear in a city search ranked by average AI score.
+9. **Public barber page and Find a Barber.** Barbers can publish chosen cuts (one cover photo they pick and the
+   score, never the client's name) and appear in a city search ranked by average AI score. Publishing is an
+   explicit step with a cover preview, needs the client's photo permission, and can be undone any time. The
+   page says plainly that these are photos the barber chose to publish and that an AI score is not a customer review.
+10. **Sample report and privacy page, no sign-in needed.** Visitors can open a real sample report (marked-up
+   photos, suggested fixes, and what the score measures) and a plain-language privacy page before signing up.
 
 ## 4. How the business makes money
 
 | Plan | Price | Who it's for |
 |---|---|---|
-| Free trial | 5 checks | Everyone, to try it |
-| Pay as you go | 5 checks for $4.99 ($0.99 each) | Occasional self-cutters |
+| Free trial | 5 checks, once, when you sign up | Everyone, to try it |
+| Pay as you go | 5 checks for $4.95 ($0.99 each) | Occasional self-cutters |
 | Unlimited | $8.99 / month (fair use: 100 checks a month) | Regular self-cutters and barbers |
 
-Payments run through **Stripe Checkout** in test mode. The app confirms each payment directly with
+A check is one AI grade of new photos, so a Re-check with new photos uses a check. Correcting or disputing a
+grade is always free. Payments run through **Stripe Checkout** in test mode. The app confirms each payment directly with
 Stripe before adding checks or turning on Unlimited, and a payment can never be counted twice.
 
 **Why these prices:**
@@ -122,6 +127,8 @@ what to judge, the target cut, saved/public status, score), `scans` (the photos 
 - Photos live in a private bucket and are shown through links that expire after an hour. Only the
   one cover photo a barber chooses to publish is copied to the public bucket.
 - Barbers must confirm their client agreed to photos before a client's cut can be checked or published.
+- A plain-language privacy page (/privacy) explains what stays private, what goes public and only when the
+  user chooses, how photos are sent to OpenAI and Gemini, and how long things are kept.
 - Videos are stored privately next to their photos. The copy sent to Gemini is deleted from Google's side
   right after the check.
 - Deleting a check deletes its photos and video. Secret keys live only in Vercel's settings, never in the code.

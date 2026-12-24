@@ -25,12 +25,23 @@ export default async function Barbers({ searchParams }: PageProps<"/barbers">) {
   return (
     <div className="space-y-5">
       <h1 className="text-2xl font-bold">Find a barber</h1>
-      <form className="flex gap-2">
-        <input name="city" defaultValue={city} placeholder="City, e.g. New York"
+      <form className="space-y-1">
+        <label htmlFor="city" className="text-sm text-neutral-300">City</label>
+        <div className="flex gap-2">
+        <input id="city" name="city" defaultValue={city} placeholder="e.g. New York"
           className="flex-1 rounded-lg border border-neutral-800 bg-neutral-950 p-2.5" />
         <button className="rounded-lg bg-amber-400 px-4 font-semibold text-black">Search</button>
+        </div>
       </form>
-      {!rows.length ? <p className="text-sm text-neutral-500">No public barbers{city ? ` in “${city}”` : ""} yet.</p> : (
+      {!rows.length ? (
+        <div className="space-y-3 rounded-xl border border-neutral-800 p-4">
+          <p className="text-sm text-neutral-300">No public barbers{city ? ` in “${city}”` : ""} yet. The app is new, so there are only a few public pages so far.</p>
+          <div className="flex flex-wrap gap-2">
+            {city && <Link href="/barbers" className="rounded-lg bg-amber-400 px-4 py-2 text-sm font-semibold text-black">See all barbers</Link>}
+            <Link href="/b/siggyfades" className="rounded-lg border border-neutral-700 px-4 py-2 text-sm">View a sample portfolio</Link>
+          </div>
+        </div>
+      ) : (
         <ul className="space-y-2">
           {rows.map((b, i) => (
             <li key={b.id}>
@@ -46,7 +57,7 @@ export default async function Barbers({ searchParams }: PageProps<"/barbers">) {
           ))}
         </ul>
       )}
-      <p className="text-xs text-neutral-500">Ranked by average AI score of each barber&apos;s public cuts.</p>
+      <p className="text-xs text-neutral-300">Ranked by the average AI score of the cuts each barber chose to publish. An AI score measures the cut in the photos against the barber&apos;s description; it is not a customer review.</p>
     </div>
   );
 }

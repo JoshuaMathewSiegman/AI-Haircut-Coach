@@ -10,6 +10,7 @@ import { postJSON } from "@/lib/upload";
 export default function AfterGrade(p: {
   sessionId: string; resultId: string; saved: boolean; isPublic: boolean; canDispute: boolean;
   profilePublic: boolean; consentOk: boolean; onRecheck: () => void;
+  photos?: string[]; coverIndex?: number;
 }) {
   const router = useRouter();
   const [busy, setBusy] = useState<string | null>(null);
@@ -17,9 +18,9 @@ export default function AfterGrade(p: {
   const [disputing, setDisputing] = useState(false);
   const [reason, setReason] = useState("");
 
-  async function save(saved: boolean, isPublic: boolean) {
+  async function save(saved: boolean, isPublic: boolean, cover?: number) {
     setBusy("Saving…"); setError(null);
-    const r = await postJSON("/api/save", { sessionId: p.sessionId, saved, isPublic });
+    const r = await postJSON("/api/save", { sessionId: p.sessionId, saved, isPublic, cover });
     setBusy(null);
     if (!r.ok) return setError(r.data.error ?? "Couldn't save.");
     router.refresh();
@@ -52,6 +53,21 @@ export default function AfterGrade(p: {
             <input type="checkbox" checked={p.isPublic} disabled={!!busy}
               onChange={(e) => save(true, e.target.checked)} className="h-5 w-5 accent-amber-400" />
           </label>
+          <p className="text-xs text-neutral-300">Publishing shares only the cover photo below and the score, never the client&apos;s name. Untick any time to take it down.</p>
+          {p.photos && p.photos.length > 0 && (
+            <div className="space-y-1">
+              <p className="text-xs text-neutral-300">Cover photo (preview of what your public page shows). Tap to change:</p>
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {p.photos.map((u, i) => u && (
+                  <button key={i} onClick={() => save(true, p.isPublic, i)} disabled={!!busy}
+                    className={`h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 ${i === p.coverIndex ? "border-amber-400" : "border-transparent opacity-70"}`}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={u} alt={`Photo ${i + 1}`} className="h-full w-full object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {!p.profilePublic && <p className="text-xs text-neutral-400">Your profile is private. <Link href="/profile" className="text-amber-400 underline">Set up your public page</Link> to share cuts.</p>}
           {p.profilePublic && !p.consentOk && <p className="text-xs text-neutral-400">Can&apos;t be public: this client didn&apos;t agree to photos.</p>}
         </div>

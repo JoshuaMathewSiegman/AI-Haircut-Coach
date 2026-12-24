@@ -108,6 +108,8 @@ How to judge:
   haircut. Only judge hair growing from the scalp. If you can't tell loose hair from uncut hair, say so
   instead of flagging it.
 - Never guess about areas you cannot see: list them in not_visible and lower confidence.
+- If photos are too dark, blurry, too far away or at the wrong angle to judge part of the cut, say so plainly and
+  make next_step a specific retake ("Retake the back in brighter light, phone at head height").
 Always reply with a single json object and nothing else.`;
 
 // Each photo is preceded by its label ("Frame 0", "Frame 1", ...) so the AI can

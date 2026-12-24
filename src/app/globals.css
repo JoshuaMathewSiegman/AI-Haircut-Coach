@@ -124,3 +124,6 @@ button:active:not(:disabled), a:active { transform: scale(0.98); }
 .bg-amber-950 { background-color: #2b1d07 !important; }
 .bg-green-950 { background-color: #062014 !important; }
 .bg-red-950 { background-color: #2c0b0b !important; }
+
+/* Keyboard users: a clear gold ring on whatever has focus. */
+:focus-visible { outline: 2px solid #fbbf24; outline-offset: 2px; border-radius: 6px; }

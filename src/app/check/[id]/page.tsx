@@ -84,7 +84,8 @@ export default async function CheckPage({ params }: PageProps<"/check/[id]">) {
       <CheckRunner sessionId={id} userId={user.id} audience={session.audience} method={session.method} focus={anglesFor(focus, session.step)} photosClean={session.photos_clean}
         latestResultId={latest?.id ?? null} canDispute={canDispute}
         saved={session.saved} isPublic={session.is_public} profilePublic={!!profile?.is_public && !!profile?.handle}
-        consentOk={session.audience !== "barber" || session.client_consent} />
+        consentOk={session.audience !== "barber" || session.client_consent}
+        photos={photoSets[0]} coverIndex={Math.max(0, latest?.report.frame_paths?.indexOf(session.cover_path) ?? 0)} />
 
       {reports.length > 1 && (
         <section className="space-y-2">

@@ -33,9 +33,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-28 sm:pb-6">{children}</main>
-        <footer className="mx-auto max-w-3xl px-4 pb-28 pt-2 text-xs text-neutral-500 sm:pb-6">
-          AI feedback is guidance, not a guarantee.
-          Scan photos are private to your account and can be deleted anytime.
+        <footer className="mx-auto max-w-3xl px-4 pb-28 pt-2 text-xs text-neutral-400 sm:pb-6">
+          AI feedback is guidance, not a guarantee. Scan photos are private to your account and can be deleted
+          anytime; only a cut you choose to publish shows on your public page. <Link href="/privacy" className="underline hover:text-white">Privacy</Link>
         </footer>
         <BottomNav />
       </body>

@@ -76,7 +76,7 @@ export default async function Dashboard({ searchParams }: PageProps<"/dashboard"
         ) : (
           <div className="flex flex-wrap gap-2 border-t border-neutral-800 pt-4">
             <BuyButton plan="unlimited" label="Unlimited — $8.99/month" />
-            <BuyButton plan="pack" label="5 checks — $4.99" />
+            <BuyButton plan="pack" label="5 checks — $4.95" />
           </div>
         )}
       </section>
