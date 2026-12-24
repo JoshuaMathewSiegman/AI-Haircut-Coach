@@ -29,7 +29,7 @@ export default async function Sample() {
         <p className="text-sm font-medium uppercase tracking-widest text-amber-400">Sample report</p>
         <h1 className="text-2xl font-bold">A real check of a real haircut</h1>
         <p className="text-sm text-neutral-300">
-          This is Josh&apos;s own self-cut, checked from 12 photos. This is exactly what you&apos;d get: the AI&apos;s read of the
+          This is Josh&apos;s own self-cut. Each check can use up to 30 photos or a video, which the AI watches itself. This is the same report you&apos;d get: the AI&apos;s read of the
           cut, each problem marked on the photo with a suggested fix, and the steps that would improve it most.
         </p>
         {session?.notes && <p className="text-sm text-neutral-300"><span className="text-neutral-100">What he was going for:</span> “{session.notes.trim()}”</p>}

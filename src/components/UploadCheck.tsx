@@ -283,7 +283,7 @@ export default function UploadCheck({ sessionId, userId, focus, onDone, onNoCred
           <span className="text-xs text-neutral-400">from your library</span>
         </label>
       </div>
-      <p className="text-xs text-neutral-500">{FOCUS[focus].uploadHint}</p>
+      <p className="text-xs text-neutral-500">{FOCUS[focus].uploadHint} Up to {MAX_FRAMES} photos, or a video the AI watches itself.</p>
 
       {frames.length > 0 && (
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">

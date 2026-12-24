@@ -113,7 +113,7 @@ button:active:not(:disabled), a:active { transform: scale(0.98); }
 }
 
 /* Readability: lift the dimmest grey text a little on the dark background. */
-.text-neutral-500 { color: #8e8e96 !important; }
+.text-neutral-500 { color: #a6a6ae !important; } /* small grey text, kept easy to read */
 
 /* Tinted panels and badges as solid colors (same look, nothing see-through behind text). */
 .bg-amber-400\/10 { background-color: #241c0e !important; }
