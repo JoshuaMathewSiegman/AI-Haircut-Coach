@@ -95,9 +95,9 @@ Stripe before adding checks or turning on Unlimited, and a payment can never be 
 **Why these prices:**
 - Checks are sold in a bundle of 5 rather than one at a time, because Stripe's fixed fee (about 30¢)
   would take a third of a single $0.99 charge.
-- The main cost is the AI: roughly 5–20¢ per check, depending on the number of photos. $0.99 per
-  check leaves a healthy margin, and the Unlimited plan's fair-use limit protects against one heavy
-  user costing more than they pay.
+- The main cost is the AI: roughly 5–40¢ per check, depending on the number of photos (up to 30) and
+  whether a video is included. $0.99 per check still leaves a healthy margin, and the Unlimited plan's
+  fair-use limit protects against one heavy user costing more than they pay.
 - Hosting, the database and sign-in run on free tiers at this size.
 
 **Growth:** public barber pages and graded cuts are shareable, so every barber who publishes their
